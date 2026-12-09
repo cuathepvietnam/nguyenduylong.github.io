@@ -500,7 +500,7 @@ const PRICE_RULE = {withInstall:{'Vân gỗ':1600000, 'Ghi sáng':1500000}, noIn
 /* Phụ kiện. auto:'width' → SL/bộ = chiều rộng (m, md); auto:'area' → SL/bộ = rộng × cao (m2). Tự cập nhật theo kích thước */
 const ACCESSORIES = [
   {name:'Khoá phân thể RK6072N, Jsaian', unit:'bộ', price:500000},
-  {name:'Tay cơ thuỷ lực RK1800, Jsaian', unit:'bộ', price:400000},
+  {name:'Tay co thuỷ lực RK1800, Jsaian', unit:'bộ', price:400000},
   {name:'Bản lề Inox B504030, Jsaian', unit:'cái', price:50000},
   {name:'Doorsill inox ngăn khói', unit:'md', price:160000, auto:'width'},
   {name:'Kính chống cháy dày 30mm', unit:'ô', price:900000, sized:true},
@@ -530,18 +530,18 @@ const mkAcc = (src, it) => ({name:src.name, unit:src.unit, price:src.price, auto
    Loại chưa khai báo thì bắt đầu với danh sách trống. */
 const INSTALL = 'Lắp đặt, vận chuyển, hoàn thiện';
 const ACC_SETS = {
-  p1: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],
-  p2: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],
-  p14: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],   // cánh lệch: phụ kiện như cửa 2 cánh
+  p1: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],
+  p2: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],
+  p14: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],['Lắp đặt, vận chuyển, hoàn thiện']],   // cánh lệch: phụ kiện như cửa 2 cánh
   // Cửa chống cháy trên vách Panel: như cửa chống cháy, thay doorsill bằng chèn vật liệu ngăn cháy vào khung bao
-  p5: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
+  p5: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p13: [['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p11: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],
   p12: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],   // cửa kính xoay chiều: phụ kiện như p11   // cửa xoay chiều (Mia chốt 09/12)   // vách kính trên vách Panel
-  p6: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
+  p6: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   // Cửa thép an toàn: phụ kiện như cửa chống cháy, đổi kính & giá lắp đặt 300.000
-  p3: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Doorsill inox ngăn khói'],[INSTALL,null,300000]],
-  p4: [['Khoá phân thể RK6072N, Jsaian',1],['Tay cơ thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],[INSTALL,null,300000]],
+  p3: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Doorsill inox ngăn khói'],[INSTALL,null,300000]],
+  p4: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Doorsill inox ngăn khói'],[INSTALL,null,300000]],
 };
 /* Mỗi dòng: [tên, SL/bộ, đơn giá riêng cho loại này (tuỳ chọn)] */
 /* SL/bộ mặc định khi thêm / chọn lại: cửa 2 cánh & cánh lệch → kính 2 ô, tay co thuỷ lực 2 bộ */
@@ -929,7 +929,7 @@ const ZH = {
   // màu
   'Ghi sáng':'浅灰色', 'Vân gỗ':'木纹色',
   // phụ kiện
-  'Khoá phân thể RK6072N, Jsaian':'分体锁 RK6072N，Jsaian', 'Tay cơ thuỷ lực RK1800, Jsaian':'液压闭门器 RK1800，Jsaian',
+  'Khoá phân thể RK6072N, Jsaian':'分体锁 RK6072N，Jsaian', 'Tay co thuỷ lực RK1800, Jsaian':'液压闭门器 RK1800，Jsaian',
   'Bản lề Inox B504030, Jsaian':'不锈钢合页 B504030，Jsaian', 'Doorsill inox ngăn khói':'不锈钢防烟门槛',
   'Thanh đẩy Panic đơn RK500SF, Jsaian':'单门推杠锁 RK500SF，Jsaian', 'Thanh đẩy Panic đôi RK510SF, Jsaian':'双门推杠锁 RK510SF，Jsaian', 'Khóa liên kết thanh đẩy 85058PED, hãng Jsaian':'推杠联动锁 85058PED，Jsaian',
   'MÀN RÈM CUỐN NGĂN CHÁY EI60':'EI60布质防火卷帘',
@@ -1312,6 +1312,7 @@ function snapshot(){
 function restore(snap){
   QFIELDS.forEach(id=>{ if(snap.fields && id in snap.fields) $('#'+id).value = snap.fields[id]; else if(id[0]==='k') $('#'+id).value = ''; });
   state.items = (snap.items||[]).map(it=>Object.assign({spec:'', specAuto:true, priceAuto:true, finish:'Ghi sáng', acc:[]}, it));
+  state.items.forEach(it=>it.acc.forEach(a=>{ a.name = String(a.name||'').replace(/tay cơ thu[ỷỳ] lực/i, 'Tay co thuỷ lực'); }));   // sửa chính tả trong báo giá cũ
   seq = state.items.reduce((m,it)=>Math.max(m, +it.uid||0), 0);
   state.items.forEach(it=>{ if(!it.uid) it.uid = ++seq; });
   state.costs = snap.costs || [];
