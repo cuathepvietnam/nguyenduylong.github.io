@@ -47,6 +47,7 @@
   .card-h h2{margin:0;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--primary)}
   .card-h .tag{background:var(--primary);color:#fff;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:700}
   .card-h .x{margin-left:auto}
+  .card-h .item-ops{margin-left:auto;display:flex;gap:6px}
   .card-b{padding:16px 24px 24px}
   .card.fold > .card-h{cursor:pointer;user-select:none}
   .card.fold.collapsed > .card-b{display:none}
@@ -358,6 +359,8 @@
       <label class="f">Số GCN xuất xưởng<input id="kdNoXX" placeholder="Tự đặt: yyMM.dd01/GCNXX-HV"></label>
       <label class="f span2">Sản phẩm được lắp đặt tại Dự án<input id="kdProject" placeholder="Để trống: lấy theo Công trình"></label>
       <label class="f span2">Địa chỉ công trình<input id="kdPlace" placeholder="Để trống: lấy theo Địa điểm"></label>
+      <label class="f">Đại diện bên B (BBBH)<input id="kdRepB" data-save value="Vũ Văn Chiến"></label>
+      <label class="f">Chức vụ đại diện bên B<input id="kdRepBTitle" data-save value="CBKT"></label>
       <label class="f">Mức chịu lửa ghi sau tên cửa chống cháy<select id="kdEI"><option value="">Không ghi</option><option>EI45</option><option>EI60</option><option>EI70</option><option>EI90</option></select></label>
     </div>
   </section>
@@ -567,6 +570,29 @@ const nextAcc = it => { const used = new Set(it.acc.map(a=>a.name));
   const name = OPTIONAL_ACC.find(n=>!used.has(n));
   if(!name) return {name:'', unit:'', price:0, auto:'', sized:false, gw:0, gh:0, per:1, custom:true};   // hết danh mục → dòng trống tự nhập
   const src = ACCESSORIES.find(x=>x.name===name), a = mkAcc(src, it); if(!a.auto) a.per = accPerFor(src, it); return a; };
+/* Có thanh đẩy Panic (đơn/đôi) → bỏ khoá phân thể & chốt âm cửa 2 cánh khỏi hạng mục (không tính tiền, không in, không vẽ).
+   Các dòng bị bỏ được giữ lại trong it.panicHidden; bỏ thanh đẩy thì trả lại đúng vị trí, SL, đơn giá cũ. (Mia yêu cầu 13/12) */
+const PANIC_RE = /panic/i, PANIC_DROP_RE = /phân thể|chốt âm/i;
+function syncPanic(it){
+  if(it.acc.some(a=>PANIC_RE.test(a.name))){
+    const keep = []; it.panicHidden = it.panicHidden || [];
+    it.acc.forEach((a,j)=>{ if(PANIC_DROP_RE.test(a.name)) it.panicHidden.push({j, a}); else keep.push(a); });
+    it.acc = keep;
+  } else if(it.panicHidden && it.panicHidden.length){
+    it.panicHidden.forEach(({j,a})=>{ if(!it.acc.some(x=>x.name===a.name)) it.acc.splice(Math.min(j, it.acc.length), 0, a); });
+    delete it.panicHidden;
+  }
+}
+/* Chọn Panic đơn → tự thêm ngay bên dưới: cửa 1 cánh = Khóa liên kết; cửa 2 cánh & cánh lệch = Panic đôi + Khóa liên kết (Mia yêu cầu 13/12) */
+const PANIC1 = 'Thanh đẩy Panic đơn RK500SF, Jsaian', PANIC2 = 'Thanh đẩy Panic đôi RK510SF, Jsaian', PANIC_LINK = 'Khóa liên kết thanh đẩy 85058PED, hãng Jsaian';
+function addPanicCompanions(it, j){
+  if(!it.acc[j] || it.acc[j].name!==PANIC1) return;
+  const pname = (PRODUCTS.find(p=>p.id===it.product)||{}).name||'';
+  const names = /2 cánh|cánh lệch/i.test(pname) ? [PANIC2, PANIC_LINK] : /1 cánh/i.test(pname) ? [PANIC_LINK] : [];
+  let at = j+1;
+  names.forEach(n=>{ if(it.acc.some(a=>a.name===n)) return; const src = ACCESSORIES.find(x=>x.name===n); if(!src) return;
+    const a = mkAcc(src, it); if(!a.auto) a.per = accPerFor(src, it); it.acc.splice(at++, 0, a); });
+}
 const defaultAcc = it => (ACC_SETS[it.product]||[]).map(([name,per,price])=>{ const src = ACCESSORIES.find(x=>x.name===name); const a = mkAcc(src, it); if(!a.auto && per!=null) a.per = per; if(price!=null) a.price = price; return a; });
 
 /* ---- State ---- */
@@ -767,7 +793,7 @@ function renderItems(){
   box.innerHTML = state.items.map((it,i)=>`
   <section class="card" data-uid="${it.uid}">
     <div class="card-h"><span class="tag">#${i+1}</span><h2>Hạng mục ${i+1}</h2>
-      <button class="icon-x x" data-act="del-item" title="Xoá hạng mục">×</button></div>
+      <span class="item-ops"><button class="icon-x mv" data-act="up-item" title="Đưa hạng mục lên" ${i===0?'disabled':''}>↑</button><button class="icon-x mv" data-act="down-item" title="Đưa hạng mục xuống" ${i===state.items.length-1?'disabled':''}>↓</button><button class="icon-x" data-act="del-item" title="Xoá hạng mục">×</button></span></div>
     <div class="card-b">
       <div class="prod">
         <div class="thumb">${doorArt(it)}</div>
@@ -867,7 +893,7 @@ $('#items').addEventListener('input', e=>{
   const it = state.items.find(x=>x.uid==card.dataset.uid);
   const k = e.target.dataset.k, a = e.target.dataset.a;
   if(k){
-    if(k==='product'){ it.product = e.target.value; const sz = PRODUCTS.find(p=>p.id===it.product).size; if(sz){ it.w = sz[0]; it.h = sz[1]; } it.acc = defaultAcc(it); applyAuto(it); renderItems(); return; }
+    if(k==='product'){ it.product = e.target.value; const sz = PRODUCTS.find(p=>p.id===it.product).size; if(sz){ it.w = sz[0]; it.h = sz[1]; } it.acc = defaultAcc(it); delete it.panicHidden; applyAuto(it); renderItems(); return; }
     else if(k==='finish'){ it.finish = e.target.value; applyAuto(it, card); }
     else if(k==='spec'){ it.spec = e.target.value; it.specAuto = !it.spec.trim(); }
     else if(k==='code') it.code = e.target.value;
@@ -879,8 +905,8 @@ $('#items').addEventListener('input', e=>{
     const acc = it.acc[e.target.closest('tr').dataset.j];
     if(a==='name'){
       if(e.target.value===CUSTOM) Object.assign(acc, {name:'', unit:'', price:0, auto:'', sized:false, gw:0, gh:0, per:1, custom:true});
-      else { const src = ACCESSORIES.find(x=>x.name===e.target.value); Object.assign(acc, mkAcc(src, it), {custom:false}); if(!acc.auto) acc.per = accPerFor(src, it); }
-      applyAuto(it); renderItems(); return; }
+      else { const src = ACCESSORIES.find(x=>x.name===e.target.value); Object.assign(acc, mkAcc(src, it), {custom:false}); if(!acc.auto) acc.per = accPerFor(src, it); addPanicCompanions(it, +e.target.closest('tr').dataset.j); }
+      syncPanic(it); applyAuto(it); renderItems(); return; }
     if(a==='cname' || a==='unit'){ acc[a==='cname'?'name':'unit'] = e.target.value; scheduleDraft && scheduleDraft(); return; }
     if(acc.auto && a==='per') return;
     acc[a] = Math.max(0, +e.target.value||0);
@@ -898,12 +924,16 @@ $('#items').addEventListener('click', e=>{
     if(state.items.length===1){ toast('Cần ít nhất một hạng mục'); return; }
     state.items = state.items.filter(x=>x!==it);
   }
-  if(btn.dataset.act==='add-acc'){ it.acc.push(nextAcc(it)); }
+  if(btn.dataset.act==='up-item' || btn.dataset.act==='down-item'){   // đổi thứ tự hạng mục (dùng cho báo giá và mọi file xuất)
+    const i = state.items.indexOf(it), k2 = i + (btn.dataset.act==='up-item' ? -1 : 1);
+    if(i>=0 && k2>=0 && k2<state.items.length) [state.items[i], state.items[k2]] = [state.items[k2], state.items[i]];
+    renderItems(); return; }
+  if(btn.dataset.act==='add-acc'){ it.acc.push(nextAcc(it)); addPanicCompanions(it, it.acc.length-1); }
   if(btn.dataset.act==='del-acc'){ it.acc.splice(btn.closest('tr').dataset.j,1); }
   if(btn.dataset.act==='up-acc' || btn.dataset.act==='down-acc'){   // đổi thứ tự phụ kiện (thứ tự này dùng cho báo giá PDF/Excel)
     const j = +btn.closest('tr').dataset.j, k2 = j + (btn.dataset.act==='up-acc' ? -1 : 1);
     if(k2>=0 && k2<it.acc.length) [it.acc[j], it.acc[k2]] = [it.acc[k2], it.acc[j]]; }
-  if(it) applyAuto(it);
+  if(it){ syncPanic(it); applyAuto(it); }
   renderItems();
 });
 $('#addItem').onclick = ()=>{ state.items.push(newItem()); renderItems(); toast('Đã thêm hạng mục mới'); };
@@ -1034,7 +1064,7 @@ function buildDoc(){
   q.others.forEach((o,i)=>{
     body += `<tr style="height:34px"><td class="c b">${ROMAN[i+1]||i+2}</td><td class="c b" colspan="2">${LH(o.name, zhOf(o.name))}</td><td class="c">${LH(o.unit, zhOf(o.unit))}</td><td></td><td></td><td></td><td class="r">${n1(o.qty)}</td><td></td><td class="r">${n0(o.price)}</td><td class="r b">${n0(o.amount)}</td><td></td></tr>`;
   });
-  body += `<tr style="height:34px"><td class="c b">${ROMAN[q.others.length+1]||''}</td><td class="c b" colspan="2">${LH('TỔNG CỘNG TRƯỚC VAT','税前合计')}</td>${blank.repeat(7)}<td class="r b">${n0(q.sub)}</td><td></td></tr>
+  body += `<tr style="height:34px"><td class="c b">${ROMAN[q.others.length+1]||''}</td><td class="c b" colspan="2">${LH('TỔNG CỘNG TRƯỚC VAT','税前合计')}</td>${blank.repeat(4)}<td class="r b">${n1(q.items.reduce((a,it)=>a+it.qty,0))}</td><td class="r b">${n1(q.items.reduce((a,it)=>a+it.totA,0))}</td>${blank}<td class="r b">${n0(q.sub)}</td><td></td></tr>
     <tr><td class="c b" colspan="3">${LH(`VAT (${q.vatRate}%)`,`增值税（${q.vatRate}%）`)}</td>${blank.repeat(7)}<td class="r i">${n0(q.vat)}</td><td></td></tr>
     <tr><td class="c b" colspan="3">${LH('TỔNG SAU THUẾ','含税总计')}</td>${blank.repeat(7)}<td class="r b">${n0(q.total)}</td><td></td></tr>`;
   const ph = s => s ? esc(s) : '';
@@ -1137,15 +1167,15 @@ async function exportExcel(){
         r++; ws.getRow(r).height = BI()?32:22.5;
         set('C'+r,L(a.name,zhOf(a.name)),tf,{vertical:'middle',wrapText:true}); set('D'+r,L(a.unit,zhOf(a.unit)),tf,CEN);
         if(a.gw && a.gh){ nv('E'+r,a.gw/1000,NUM3); nv('F'+r,a.gh/1000,NUM3); }
-        if(a.auto==='width') fx('G'+r,`ROUND(E${top},2)`,a.per,NUM2); else if(a.auto==='area'||a.auto==='m2') fx('G'+r,`ROUND(E${top}*F${top},2)`,a.per,NUM2); else nv('G'+r,a.per,isMeas(a.unit)?NUM2:NUM1); fx('H'+r,`H${top}`,a.qty,NUM1); fx('I'+r,`G${r}*H${r}`,a.tot,a.auto?NUM2:NUM1);
+        if(a.auto==='width') fx('G'+r,`ROUND(E${top},2)`,a.per,NUM2); else if(a.auto==='area'||a.auto==='m2') fx('G'+r,`ROUND(E${top}*F${top},2)`,a.per,NUM2); else nv('G'+r,a.per,isMeas(a.unit)?NUM2:NUM1); fx('H'+r,`SUBTOTAL(9,H${top})`,a.qty,NUM1); fx('I'+r,`SUBTOTAL(9,G${r})*H${top}`,a.tot,a.auto?NUM2:NUM1);   // có SUBTOTAL để dòng tổng không cộng phụ kiện vào SL/KL cửa
         nv('J'+r,a.price,NUM0); fx('K'+r,`J${r}*I${r}`,a.amount,NUM0);
       });
     }
     r++; ws.getRow(r).height = 24.75;
     const b = {bold:true,size:10};
     const cc = ws.getCell('C'+r); cc.value = BI() ? {formula:`"Tính cho "&H${r}&" bộ"&CHAR(10)&"按"&H${r}&"套计算"`, result:`Tính cho ${it.qty} bộ\n按${it.qty}套计算`} : {formula:`"Tính cho "&H${r}&" bộ"`, result:`Tính cho ${it.qty} bộ`}; cc.font = F(b); cc.alignment = {vertical:'middle', wrapText:true}; if(BI()) ws.getRow(r).height = 32;
-    set('D'+r,L('Bộ','套'),b,CEN); fx('H'+r,`H${top}`,it.qty,NUM1,b); fx('I'+r,`I${top}`,it.totA,NUM2,b);
-    fx('K'+r,`SUM(K${top}:K${r-1})`,it.subtotal,NUM0,b);
+    set('D'+r,L('Bộ','套'),b,CEN); fx('H'+r,`SUBTOTAL(9,H${top})`,it.qty,NUM1,b); fx('I'+r,`SUBTOTAL(9,I${top})`,it.totA,NUM2,b);
+    fx('K'+r,`SUBTOTAL(9,K${top}:K${r-1})`,it.subtotal,NUM0,b);
     sumCells.push('K'+r);
     ws.mergeCells(`A${top}:A${r}`); set('A'+top,i+1,{bold:true,size:10},CEN);
     ws.mergeCells(`B${top}:B${r}`); set('B'+top,it.code,{bold:true,size:11},CEN);
@@ -1160,6 +1190,7 @@ async function exportExcel(){
       ws.addImage(id, {tl:{nativeCol:11, nativeColOff:Math.round((colPx-w)/2*9525), nativeRow:row-1, nativeRowOff:Math.round(offY*12700)}, ext:{width:w, height:h}, editAs:'oneCell'});
     }
   });
+  const doorEnd = r;
   q.others.forEach((o,i)=>{
     r++; ws.getRow(r).height = 33.75;
     set('A'+r,ROMAN[i+1]||String(i+2),{bold:true,size:10},CEN); ws.mergeCells(`B${r}:C${r}`); set('B'+r,L(o.name,zhOf(o.name)),{bold:true,size:10},CEN);
@@ -1168,7 +1199,11 @@ async function exportExcel(){
   });
   r++; const subR = r; ws.getRow(r).height = 33.75;
   set('A'+r,ROMAN[q.others.length+1]||'',{bold:true,size:10},CEN); ws.mergeCells(`B${r}:C${r}`); set('B'+r,L('TỔNG CỘNG TRƯỚC VAT','税前合计'),{bold:true,size:10},CEN);
-  fx('K'+r, sumCells.length? sumCells.join('+') : '0', q.sub, NUM0, {bold:true,size:10});
+  fx('K'+r, sumCells.length? `SUBTOTAL(9,K17:K${r-1})` : '0', q.sub, NUM0, {bold:true,size:10});   // dòng "Tính cho N bộ" là SUBTOTAL nên không bị cộng trùng
+  if(q.items.length){                                              // tổng SL bộ & tổng KL cửa: SUBTOTAL bỏ qua dòng phụ kiện / "Tính cho" (đã chứa SUBTOTAL)
+    fx('H'+r,`SUBTOTAL(9,H17:H${doorEnd})`,q.items.reduce((a,it)=>a+it.qty,0),NUM1,{bold:true,size:10});
+    fx('I'+r,`SUBTOTAL(9,I17:I${doorEnd})`,q.items.reduce((a,it)=>a+it.totA,0),NUM2,{bold:true,size:10});
+  }
   r++; ws.getRow(r).height = 24.75; ws.mergeCells(`A${r}:C${r}`); set('A'+r,L(`VAT (${q.vatRate}%)`,`增值税（${q.vatRate}%）`),{bold:true,size:10},CEN);
   fx('K'+r,`K${subR}*${q.vatRate}%`,q.vat,NUM0,{size:10,italic:true});
   r++; ws.getRow(r).height = BI()?30:20.25; ws.mergeCells(`A${r}:C${r}`); set('A'+r,L('TỔNG SAU THUẾ','含税总计'),{bold:true,size:10},CEN);
@@ -1317,7 +1352,8 @@ const LS = {
 };
 const newId = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 state.qid = newId(); state.savedAt = '';
-const cloud = () => LS.get('long.cloud', {url:'', key:''});
+const CLOUD_DEFAULT = {url:'https://script.google.com/macros/s/AKfycbzLDkv3U_k_5JGNQnokBbv55Up3dq3FssqG72A-H5CqZ6_BoJQAdvN14KYb6GT19YIK/exec', key:'210519'};
+const cloud = () => LS.get('long.cloud', CLOUD_DEFAULT);
 const cloudOn = () => { const c = cloud(); return !!(c.url && c.key); };
 
 function snapshot(){
@@ -1625,7 +1661,7 @@ async function exportXk(){
   toast('Đã tạo phiếu xuất kho');
 }
 
-/* ---- HSQT: Hồ sơ quyết toán (theo mẫu HSQT của Mia; mọi sheet lấy dữ liệu từ sheet PLHĐ = báo giá) ---- */
+/* ---- HSQT: Hồ sơ quyết toán (theo mẫu HSQT của Mia, bản 13/12; mọi sheet lấy dữ liệu từ sheet HỢP ĐỒNG = báo giá) ---- */
 const HSQT_STC = {"B1":"=ĐNTT!D17","A2":"=ROUND(B1,0)","B2":"=VALUE(RIGHT(TEXT(A2,\"0\"),1))","C2":"=IF(A2=0,\"\",IF(B2=0,\"\",IF(AND(B2=1,B3=1),\" một\",IF(AND(B2=1,B3>1),\" mốt\",IF(AND(B2=5,B3>0),\" lăm\",IF(A3=0,LOOKUP(B2,D2:D11,E2:E11),LOOKUP(B2,D2:D11,F2:F11)))))))","D2":0,"E2":"=IF(B2=0,\"\",\" Không\")","F2":" không","A3":"=(A2-VALUE(RIGHT(TEXT(A2,\"0\"),1)))/10","B3":"=VALUE(RIGHT(TEXT(A3,\"0\"),1))","C3":"=IF(A3=0,\"\",IF(AND(B3=0,B2=0),\"\",IF(AND(B3=0,B2>0),\" linh\",IF(AND(B3=1,A4<>0),\" mười\",IF(AND(B3=1,A4=0),\" Mười\",IF(B3>1,IF(A4=0,LOOKUP(B3,D2:D11,E2:E11),LOOKUP(B3,D2:D11,F2:F11)))))))&IF(B3>1,\" mươi\",\"\"))","D3":1,"E3":" Một","F3":" một","A4":"=(A3-VALUE(RIGHT(TEXT(A3,\"0\"),1)))/10","B4":"=VALUE(RIGHT(TEXT(A4,\"0\"),1))","C4":"=IF(A4=0,\"\",IF(AND(B2=0,B3=0,B4=0),\"\",IF(AND(B4=0,B3>0),\" không\",IF(AND(B4=0,B2>0),\" không\",IF(A5=0,LOOKUP(B4,D2:D11,E2:E11),LOOKUP(B4,D2:D11,F2:F11)))))&IF(SUM(B2:B4)>0,\" trăm\",\"\"))","D4":2,"E4":" Hai","F4":" hai","A5":"=(A4-VALUE(RIGHT(TEXT(A4,\"0\"),1)))/10","B5":"=VALUE(RIGHT(TEXT(A5,\"0\"),1))","C5":"=IF(A5=0,\"\",IF(B5=0,\"\",IF(AND(B5=1,B6=1),\" một\",IF(AND(B5=1,B6>1),\" mốt\",IF(AND(B5=5,B6>0),\" lăm\",IF(A6=0,LOOKUP(B5,D2:D11,E2:E11),LOOKUP(B5,D2:D11,F2:F11))))))&IF(SUM(B5:B7)>0,\" nghìn,\",\"\"))","D5":3,"E5":" Ba","F5":" ba","A6":"=(A5-VALUE(RIGHT(TEXT(A5,\"0\"),1)))/10","B6":"=VALUE(RIGHT(TEXT(A6,\"0\"),1))","C6":"=IF(A6=0,\"\",IF(AND(B6=0,B5=0),\"\",IF(AND(B6=0,B5>0),\" linh\",IF(AND(B6=1,A7<>0),\" mười\",IF(AND(B6=1,A7=0),\" Mười\",IF(B6>1,IF(A7=0,LOOKUP(B6,D2:D11,E2:E11),LOOKUP(B6,D2:D11,F2:F11)))))))&IF(B6>1,\" mươi\",\"\"))","D6":4,"E6":" Bốn","F6":" bốn","A7":"=(A6-VALUE(RIGHT(TEXT(A6,\"0\"),1)))/10","B7":"=VALUE(RIGHT(TEXT(A7,\"0\"),1))","C7":"=IF(A7=0,\"\",IF(AND(B5=0,B6=0,B7=0),\"\",IF(AND(B7=0,B6>0),\" không\",IF(AND(B7=0,B5>0),\" không\",IF(A8=0,LOOKUP(B7,D2:D11,E2:E11),LOOKUP(B7,D2:D11,F2:F11)))))&IF(SUM(B5:B7)>0,\" trăm\",\"\"))","D7":5,"E7":" Năm","F7":" năm","A8":"=(A7-VALUE(RIGHT(TEXT(A7,\"0\"),1)))/10","B8":"=VALUE(RIGHT(TEXT(A8,\"0\"),1))","C8":"=IF(A8=0,\"\",IF(B8=0,\"\",IF(AND(B8=1,B9=1),\" một\",IF(AND(B8=1,B9>1),\" mốt\",IF(AND(B8=5,B9>0),\" lăm\",IF(A9=0,LOOKUP(B8,D2:D11,E2:E11),LOOKUP(B8,D2:D11,F2:F11))))))&IF(SUM(B8:B10)>0,\" triệu,\",\"\"))","D8":6,"E8":" Sáu","F8":" sáu","A9":"=(A8-VALUE(RIGHT(TEXT(A8,\"0\"),1)))/10","B9":"=VALUE(RIGHT(TEXT(A9,\"0\"),1))","C9":"=IF(A9=0,\"\",IF(AND(B9=0,B8=0),\"\",IF(AND(B9=0,B8>0),\" linh\",IF(AND(B9=1,A10<>0),\" mười\",IF(AND(B9=1,A10=0),\" Mười\",IF(B9>1,IF(A10=0,LOOKUP(B9,D2:D11,E2:E11),LOOKUP(B9,D2:D11,F2:F11)))))))&IF(B9>1,\" mươi\",\"\"))","D9":7,"E9":" Bảy","F9":" bảy","A10":"=(A9-VALUE(RIGHT(TEXT(A9,\"0\"),1)))/10","B10":"=VALUE(RIGHT(TEXT(A10,\"0\"),1))","C10":"=IF(A10=0,\"\",IF(AND(B8=0,B9=0,B10=0),\"\",IF(AND(B10=0,B9>0),\" không\",IF(AND(B10=0,B8>0),\" không\",IF(A11=0,LOOKUP(B10,D2:D11,E2:E11),LOOKUP(B10,D2:D11,F2:F11)))))&IF(SUM(B8:B10)>0,\" trăm\",\"\"))","D10":8,"E10":" Tám","F10":" tám","A11":"=(A10-VALUE(RIGHT(TEXT(A10,\"0\"),1)))/10","B11":"=VALUE(RIGHT(TEXT(A11,\"0\"),1))","C11":"=IF(A11=0,\"\",IF(B11=0,\"\",IF(AND(B11=1,B12=1),\" một\",IF(AND(B11=1,B12>1),\" mốt\",IF(AND(B11=5,B12>0),\" lăm\",IF(A12=0,LOOKUP(B11,D2:D11,E2:E11),LOOKUP(B11,D2:D11,F2:F11))))))&IF(SUM(B11:B19)>0,\" tỷ\",\"\"))","D11":9,"E11":" Chín","F11":" chín","A12":"=(A11-VALUE(RIGHT(TEXT(A11,\"0\"),1)))/10","B12":"=VALUE(RIGHT(TEXT(A12,\"0\"),1))","C12":"=IF(A12=0,\"\",IF(AND(B12=0,B11=0),\"\",IF(AND(B12=0,B11>0),\" linh\",IF(AND(B12=1,A13<>0),\" mười\",IF(AND(B12=1,A13=0),\" Mười\",IF(B12>1,IF(A13=0,LOOKUP(B12,D2:D11,E2:E11),LOOKUP(B12,D2:D11,F2:F11)))))))&IF(B12>1,\" mươi\",\"\"))","F12":" ","A13":"=(A12-VALUE(RIGHT(TEXT(A12,\"0\"),1)))/10","B13":"=VALUE(RIGHT(TEXT(A13,\"0\"),1))","C13":"=IF(A13=0,\"\",IF(AND(B11=0,B12=0,B13=0),\"\",IF(AND(B13=0,B12>0),\" không\",IF(AND(B13=0,B11>0),\" không\",IF(A14=0,LOOKUP(B13,D2:D11,E2:E11),LOOKUP(B13,D2:D11,F2:F11)))))&IF(SUM(B11:B13)>0,\" trăm\",\"\"))","A14":"=(A13-VALUE(RIGHT(TEXT(A13,\"0\"),1)))/10","B14":"=VALUE(RIGHT(TEXT(A14,\"0\"),1))","C14":"=IF(A14=0,\"\",IF(B14=0,\"\",IF(AND(B14=1,B15=1),\" một\",IF(AND(B14=1,B15>1),\" mốt\",IF(AND(B14=5,B15>0),\" lăm\",IF(A15=0,LOOKUP(B14,D2:D11,E2:E11),LOOKUP(B14,D2:D11,F2:F11))))))&IF(SUM(B14:B16)>0,\" nghìn\",\"\"))","A15":"=(A14-VALUE(RIGHT(TEXT(A14,\"0\"),1)))/10","B15":"=VALUE(RIGHT(TEXT(A15,\"0\"),1))","C15":"=IF(A15=0,\"\",IF(AND(B15=0,B14=0),\"\",IF(AND(B15=0,B14>0),\" linh\",IF(AND(B15=1,A16<>0),\" mười\",IF(AND(B15=1,A16=0),\" Mười\",IF(B15>1,IF(A16=0,LOOKUP(B15,D2:D11,E2:E11),LOOKUP(B15,D2:D11,F2:F11)))))))&IF(B15>1,\" mươi\",\"\"))","A16":"=(A15-VALUE(RIGHT(TEXT(A15,\"0\"),1)))/10","B16":"=VALUE(RIGHT(TEXT(A16,\"0\"),1))","C16":"=IF(A16=0,\"\",IF(AND(B14=0,B15=0,B16=0),\"\",IF(AND(B16=0,B15>0),\" không\",IF(AND(B16=0,B14>0),\" không\",IF(A17=0,LOOKUP(B16,D2:D11,E2:E11),LOOKUP(B16,D2:D11,F2:F11)))))&IF(SUM(B14:B16)>0,\" trăm\",\"\"))","A17":"=(A16-VALUE(RIGHT(TEXT(A16,\"0\"),1)))/10","B17":"=VALUE(RIGHT(TEXT(A17,\"0\"),1))","C17":"=IF(A17=0,\"\",IF(B17=0,\"\",IF(AND(B17=1,B18=1),\" một\",IF(AND(B17=1,B18>1),\" mốt\",IF(AND(B17=5,B18>0),\" lăm\",IF(A18=0,LOOKUP(B17,D2:D11,E2:E11),LOOKUP(B17,D2:D11,F2:F11))))))&IF(SUM(B17:B18)>0,\" triệu\",\"\"))","A18":"=(A17-VALUE(RIGHT(TEXT(A17,\"0\"),1)))/10","B18":"=VALUE(RIGHT(TEXT(A18,\"0\"),1))","C18":"=IF(A18=0,\"\",IF(AND(B18=0,B17=0),\"\",IF(AND(B18=0,B17>0),\" linh\",IF(AND(B18=1,A19<>0),\" mười\",IF(AND(B18=1,A19=0),\" Mười\",IF(B18>1,IF(A19=0,LOOKUP(B18,D2:D11,E2:E11),LOOKUP(B18,D2:D11,F2:F11)))))))&IF(B18>1,\" mươi\",\"\"))","A19":"=(A18-VALUE(RIGHT(TEXT(A18,\"0\"),1)))/10","B19":"=VALUE(RIGHT(TEXT(A19,\"0\"),1))","C19":"=IF(A19=0,\"\",IF(AND(B17=0,B18=0,B19=0),\"\",IF(AND(B19=0,B18>0),\" không\",IF(AND(B19=0,B17>0),\" không\",IF(A20=0,LOOKUP(B19,D2:D11,E2:E11),LOOKUP(B19,D2:D11,F2:F11)))))&IF(SUM(B17:B19)>0,\" trăm\",\"\"))","A20":"=(A19-VALUE(RIGHT(TEXT(A19,\"0\"),1)))/10","B20":"=VALUE(RIGHT(TEXT(A20,\"0\"),1))","C20":"=IF(A20=0,\"\",IF(B20=0,\"\",IF(AND(B20=1,B21=1),\" một\",IF(AND(B20=1,B21>1),\" mốt\",IF(AND(B20=5,B21>0),\" lăm\",IF(A21=0,LOOKUP(B20,D2:D11,E2:E11),LOOKUP(B20,D2:D11,F2:F11))))))&IF(SUM(B20:B22)>0,\" tỷ tỷ\",\"\"))","A21":"=(A20-VALUE(RIGHT(TEXT(A20,\"0\"),1)))/10","B21":"=VALUE(RIGHT(TEXT(A21,\"0\"),1))","C21":"=IF(A21=0,\"\",IF(AND(B21=0,B20=0),\"\",IF(AND(B21=0,B20>0),\" linh\",IF(AND(B21=1,A22<>0),\" mười\",IF(AND(B21=1,A22=0),\" Mười\",IF(B21>1,IF(A22=0,LOOKUP(B21,D2:D11,E2:E11),LOOKUP(B21,D2:D11,F2:F11)))))))&IF(B21>1,\" mươi\",\"\"))","A22":"=(A21-VALUE(RIGHT(TEXT(A21,\"0\"),1)))/10","B22":"=VALUE(RIGHT(TEXT(A22,\"0\"),1))","C22":"=IF(A22=0,\"\",IF(AND(B20=0,B21=0,B22=0),\"\",IF(AND(B22=0,B21>0),\" không\",IF(AND(B22=0,B20>0),\" không\",IF(#REF!=0,LOOKUP(B22,D2:D11,E2:E11),LOOKUP(B22,D2:D11,F2:F11)))))&IF(SUM(B20:B22)>0,\" trăm\",\"\"))","F22":" ","A23":"=\"(Bằng chữ: \"&C22&C21&C20&C19&C18&C17&C16&C15&C14&C13&C12&C11&C10&C9&C8&C7&C6&C5&C4&C3&C2&\" đồng)\""};   // sheet "So thanh chu" của mẫu: công thức đọc số thành chữ
 function soThanhChu(n){
   n = Math.round(Math.abs(n||0)); if(!n) return 'Không đồng';
@@ -1646,7 +1682,7 @@ function hsqtData(){
   const info = {project:q.project, place:q.place, owner:q.to, contractor:q.co.name, pkg:q.pkg, contract:val('#tContract'), sign,
     phase:'quyết toán', nt:val('#hNT'), dateLine:`Ngày …. tháng ….  năm ${year}`, month:`THÁNG ..... NĂM ${year}`, year,
     cv:val('#hCV'), advance:Math.max(0, +val('#hAdvance')||0), account:val('#hAccount'), bank:val('#hBank'), rep:val('#hRep'), repTitle:val('#hRepTitle')};
-  const rows = [];   // các dòng của PLHĐ
+  const rows = [];   // các dòng của sheet HỢP ĐỒNG
   rows.push({k:'group', tt:'A', name:q.section1});
   q.items.forEach((it,i)=>{
     rows.push({k:'door', tt:i+1, name:it.spec, unit:'m2', w:it.wM, h:it.hM, per:it.a1, qty:it.qty, tot:it.totA, price:it.price, amount:it.main, note:it.code});
@@ -1688,7 +1724,7 @@ function buildHsqt(){
       <tr><td></td><td class="b">TỔNG GIÁ TRỊ TRƯỚC THUẾ VAT</td><td></td><td></td><td></td><td class="r b">${n0(t.sub)}</td><td></td><td class="r b">${n0(t.sub)}</td><td class="r">0</td><td></td></tr>
       <tr><td></td><td class="b">THUẾ VAT ${t.vatRate}%</td><td></td><td></td><td></td><td class="r b">${n0(t.vat)}</td><td></td><td class="r b">${n0(t.vat)}</td><td class="r">0</td><td></td></tr>
       <tr><td></td><td class="b">TỔNG GIÁ TRỊ SAU THUẾ VAT</td><td></td><td></td><td></td><td class="r b">${n0(t.total)}</td><td></td><td class="r b">${n0(t.total)}</td><td class="r">0</td><td></td></tr></tbody></table>
-    <p class="hs-note">File Excel HSQT gồm đủ các sheet theo mẫu: Thông tin, Bìa, CVTT, ĐNTT, Bảng GT, BTH KL, BBNT, BBNT bàn giao, PLHĐ.</p>`;
+    <p class="hs-note">File Excel HSQT gồm đủ các sheet theo mẫu: Thông tin, Bìa, CVTT, ĐNTT, Bảng GT, BTH KL, BBNT, BBNT bàn giao, HỢP ĐỒNG.</p>`;
 }
 async function exportHsqt(){
   if(!window.ExcelJS){ toast('Không tải được thư viện Excel'); return; }
@@ -1699,18 +1735,21 @@ async function exportHsqt(){
   const CEN = {horizontal:'center', vertical:'middle', wrapText:true}, LEFT = {vertical:'middle'}, WRAP = {vertical:'middle', wrapText:true}, RIGHT = {horizontal:'right', vertical:'middle'};
   const NUM0 = '#,##0;-#,##0;"-"', NUM2 = '#,##0.00;-#,##0.00;"-"', NUM3 = '0.000';
   const mk = (name, orient, widths, fit=true) => { const ws = wb.addWorksheet(name, {pageSetup:{paperSize:9, orientation:orient, fitToPage:fit, fitToWidth:1, fitToHeight:0,
-      margins:{left:0.5,right:0.4,top:0.5,bottom:0.5,header:0.3,footer:0.3}}, views:[{showGridLines:false}]});
+      margins:{left:0.59,right:0.39,top:0.39,bottom:0.39,header:0.3,footer:0.3}}, views:[{showGridLines:false}]});
     widths.forEach((w,i)=>{ if(w) ws.getColumn(i+1).width = w; }); return ws; };
   const put = (ws, addr, v, font={}, al=LEFT, fmt) => { const c = ws.getCell(addr); c.value = v; c.font = FN(font); c.alignment = al; if(fmt) c.numFmt = fmt; return c; };
   const fx = (formula, result) => ({formula, result});
   const box = (ws, r1, r2, c1, c2) => { for(let y=r1;y<=r2;y++) for(let x=c1;x<=c2;x++){ const c = ws.getRow(y).getCell(x); c.border = BOX; if(!c.font || !c.font.name) c.font = FN(); } };
   const lines = hsqtInfoLines(t);
-  const TT = mk('Thong tin','landscape',[3,20,3,70], false), BI_ = mk('Bia','portrait',[5.7,23.3,34.4,16.3,23.1,34.4], true),
+  const TT = mk('Thong tin','landscape',[8,27,2.6,81.1], false), BI_ = mk('Bia','portrait',[5.7,23.3,34.4,16.3,23.1,34.4], true),
     CV = mk('CVTT','portrait',[14.3,9.1,19,9.1,4.1,4.7,11.9,9.1,18,9.1,9.1], true), DN = mk('ĐNTT','portrait',[9.4,40.9,13,18.7,18.1], true),
     SC = wb.addWorksheet('So thanh chu', {state:'hidden'}), GT = mk('Bảng GT','landscape',[5.3,50.4,8.3,14.7,15.1,19,12.4,16.4,14.6,18.4,16.6,16.4,15.7,12]),
     BT = mk('BTH KL','portrait',[5.3,50.6,10.6,18.3,17.7,16.6]), BB = mk('BBNT','portrait',[3.4,7.1,54.3,10.4,9.6,7.3,9.9,13.9,11.9]),
     BG = mk('BBNT ban giao','portrait',[11.4,3.4,5,3.4,3.4,7.4,3.4,3.4,6.9,3.4,5.1,...Array(17).fill(3.4),17], true),
-    PL = mk('PLHĐ','portrait',[5.6,45,8,8,8,10,9,10,13,16,9]);
+    PL = mk('HỢP ĐỒNG','portrait',[5.4,46.3,6.4,7.9,8,10.4,9.4,10.4,15,18.3,9.6]);
+  // Mẫu HSQT 13/12: sheet báo giá tên "HỢP ĐỒNG", màu tab giống mẫu, in lặp dòng tiêu đề bảng
+  CV.properties.tabColor = {argb:'FF92D050'}; DN.properties.tabColor = {argb:'FFFF0000'}; PL.properties.tabColor = {argb:'FFFF0000'};
+  PL.pageSetup.printTitlesRow = '14:15'; GT.pageSetup.printTitlesRow = '10:11'; BT.pageSetup.printTitlesRow = '9:9'; BB.pageSetup.printTitlesRow = '13:13';
 
   // ---- Thong tin ----
   const info = [['Dự án',f.project],['Địa điểm',f.place],['Bên giao thầu',f.owner],['Bên nhận thầu',f.contractor],['Gói thầu',f.pkg],['Hợp đồng số',f.contract],['ký ngày',f.sign],
@@ -1721,7 +1760,7 @@ async function exportHsqt(){
   put(TT,'B21','Nội dung thông tin chung ở các sheet, chỉ cần điền nội dung tại sheet này.',{italic:true,bold:true});
   const T = r => `'Thong tin'!D${r}`, TB = r => `'Thong tin'!B${r}`;
 
-  // ---- PLHĐ (báo giá) ---- tạo trước để các sheet khác tham chiếu, sau đó sắp lại thứ tự sheet
+  // ---- HỢP ĐỒNG (báo giá) ---- tạo trước để các sheet khác tham chiếu, sau đó sắp lại thứ tự sheet
   put(PL,'A1','ĐƠN VỊ CHÀO THẦU',{bold:true}); put(PL,'A2','Tên công ty: '+q.co.name); put(PL,'A3','MST: '+q.co.tax); put(PL,'A4','Địa chỉ: '+q.co.addr); put(PL,'A5','Thông tin liên hệ: '+q.co.contact);
   if(q.co.logo){ const m = q.co.logo.match(/^data:image\/(png|jpe?g);base64,/); if(m){ const id = wb.addImage({base64:q.co.logo, extension:m[1]==='png'?'png':'jpeg'}); PL.addImage(id,{tl:{col:7.2,row:0.2}, ext:{width:300, height:80}}); } }
   PL.mergeCells('H7:K7'); put(PL,'H7',q.dateLine,{italic:true},CEN);
@@ -1737,7 +1776,7 @@ async function exportHsqt(){
     if(x.k==='group'){ groups.push({row:r, kids:[], doors:[]}); put(PL,'A'+r,x.tt,{bold:true},CEN); put(PL,'B'+r,x.name,{bold:true},WRAP); PL.getRow(r).height = 32; return; }
     const G = groups[groups.length-1]; G.kids.push(r);
     if(x.k==='door'){ door = r; G.doors.push(x);
-      put(PL,'A'+r,x.tt,{},CEN); put(PL,'B'+r,x.name,{},WRAP); put(PL,'C'+r,x.unit,{},CEN);
+      put(PL,'A'+r,x.tt,{bold:true},CEN); put(PL,'B'+r,x.name,{bold:true},WRAP); put(PL,'C'+r,x.unit,{},CEN);
       put(PL,'D'+r,x.w,{},RIGHT,NUM3); put(PL,'E'+r,x.h,{},RIGHT,NUM3); put(PL,'F'+r,fx(`ROUND(D${r}*E${r},2)`,x.per),{},RIGHT,NUM2);
       put(PL,'G'+r,x.qty,{},RIGHT,'#,##0'); put(PL,'H'+r,fx(`ROUND(G${r}*F${r},2)`,x.tot),{},RIGHT,NUM2);
       put(PL,'I'+r,x.price,{},RIGHT,NUM0); put(PL,'J'+r,fx(`I${r}*H${r}`,x.amount),{},RIGHT,NUM0); put(PL,'K'+r,x.note,{bold:true},CEN);
@@ -1796,12 +1835,12 @@ async function exportHsqt(){
   BB.mergeCells('A4:I4'); put(BB,'A4','BIÊN BẢN NGHIỆM THU KHỐI LƯỢNG HOÀN THÀNH - QUYẾT TOÁN',{bold:true,size:16},CEN); BB.getRow(4).height = 36;
   lines.forEach((x,i)=>put(BB,'B'+(5+i),fx(`ĐNTT!A${2+i}`,x)));
   put(BB,'B12','1. Đối tượng nghiệm thu:',{bold:true});
-  [['B','A'],['C','B'],['D','C'],['G','F'],['H','G'],['I','H']].forEach(([c,p])=>{ BB.mergeCells(`${c}13:${c}14`); put(BB,c+'13',fx(`PLHĐ!${p}14`,PL.getCell(p+'14').value),{bold:true},CEN); });
-  BB.mergeCells('E13:F13'); put(BB,'E13',fx('PLHĐ!D14','Kích thước (m)'),{bold:true},CEN); put(BB,'E14',fx('PLHĐ!D15','Rộng'),{bold:true},CEN); put(BB,'F14',fx('PLHĐ!E15','Cao'),{bold:true},CEN);
+  [['B','A'],['C','B'],['D','C'],['G','F'],['H','G'],['I','H']].forEach(([c,p])=>{ BB.mergeCells(`${c}13:${c}14`); put(BB,c+'13',fx(`'HỢP ĐỒNG'!${p}14`,PL.getCell(p+'14').value),{bold:true},CEN); });
+  BB.mergeCells('E13:F13'); put(BB,'E13',fx("'HỢP ĐỒNG'!D14",'Kích thước (m)'),{bold:true},CEN); put(BB,'E14',fx("'HỢP ĐỒNG'!D15",'Rộng'),{bold:true},CEN); put(BB,'F14',fx("'HỢP ĐỒNG'!E15",'Cao'),{bold:true},CEN);
   BB.getRow(13).height = 30; BB.getRow(14).height = 20;
-  const ref = (c, row, v) => fx(`PLHĐ!${c}${row}`, v);
+  const ref = (c, row, v) => fx(`'HỢP ĐỒNG'!${c}${row}`, v);
   t.rows.forEach((x,i)=>{ const y = 15+i; x.bb = y; const p = x.pl, g = x.k==='group';
-    put(BB,'B'+y,fx(`""&PLHĐ!A${p}`,String(x.tt??'')),{bold:g},CEN); put(BB,'C'+y,ref('B',p,x.name),{bold:g},WRAP);
+    put(BB,'B'+y,fx(`""&'HỢP ĐỒNG'!A${p}`,String(x.tt??'')),{bold:g},CEN); put(BB,'C'+y,ref('B',p,x.name),{bold:g},WRAP);
     BB.getRow(y).height = PL.getRow(p).height;
     if(g){ const gx = groups.find(G=>G.row===p); if(gx && gx.doors.length){ put(BB,'H'+y,ref('G',p,gx.doors.reduce((s,d)=>s+d.qty,0)),{bold:true},RIGHT,'#,##0'); put(BB,'I'+y,ref('H',p,gx.doors.reduce((s,d)=>s+d.tot,0)),{bold:true},RIGHT,NUM2); } return; }
     put(BB,'D'+y,ref('C',p,x.unit),{},CEN);
@@ -1830,14 +1869,16 @@ async function exportHsqt(){
   // ---- BTH KL ----
   BT.mergeCells('A1:F1'); put(BT,'A1','BẢNG TỔNG HỢP KHỐI LƯỢNG HOÀN THÀNH - QUYẾT TOÁN',{bold:true,size:16},CEN); BT.getRow(1).height = 30;
   lines.forEach((x,i)=>put(BT,'A'+(2+i),fx(`ĐNTT!A${2+i}`,x)));
-  ['Stt','Nội dung công việc','Đơn vị','Khối lượng theo HĐ','Khối lượng Quyết toán','Ghi chú'].forEach((h,i)=>put(BT,String.fromCharCode(65+i)+'9',h,{bold:true},CEN)); BT.getRow(9).height = 33;
+  ['Stt','Nội dung công việc','Đơn vị','Khối lượng theo HĐ','Khối lượng Quyết toán','Ghi chú'].forEach((h,i)=>put(BT,String.fromCharCode(65+i)+'9',h,{bold:true,size:13},CEN)); BT.getRow(9).height = 54;
   t.rows.forEach((x,i)=>{ const y = 10+i, b = x.bb, g = x.k==='group'; x.bt = y;
     put(BT,'A'+y,fx(`""&BBNT!B${b}`,String(x.tt??'')),{bold:g},CEN); put(BT,'B'+y,fx(`BBNT!C${b}`,x.name),{bold:g},WRAP); BT.getRow(y).height = BB.getRow(b).height;
-    if(g) return;
-    put(BT,'C'+y,fx(`BBNT!D${b}`,x.unit),{},CEN); put(BT,'D'+y,fx(`BBNT!I${b}`,x.tot),{},RIGHT,NUM2); put(BT,'E'+y,fx(`D${y}`,x.tot),{},RIGHT,NUM2); put(BT,'F'+y,x.note||'',{},CEN); });
+    if(g){ const gx = groups.find(G=>G.row===x.pl); if(gx && gx.doors.length){ const n = gx.doors.reduce((s,d)=>s+d.qty,0);
+      put(BT,'D'+y,fx(`BBNT!H${b}`,n),{bold:true,size:13},CEN,'#,##0'); put(BT,'E'+y,fx(`D${y}`,n),{bold:true,size:13},CEN,'#,##0'); } return; }
+    put(BT,'C'+y,fx(`BBNT!D${b}`,x.unit),{},CEN); put(BT,'D'+y,fx(`BBNT!I${b}`,x.tot),{size:13},CEN,NUM2); put(BT,'E'+y,fx(`BBNT!I${b}`,x.tot),{size:13},CEN,NUM2); put(BT,'F'+y,x.note||'',{size:13},CEN); });
   const btLast = 9+t.rows.length; box(BT,9,btLast,1,6);
-  r = btLast+1; BT.mergeCells(`A${r}:F${r}`); put(BT,'A'+r,fx(T(15),f.dateLine),{italic:true},{horizontal:'right',vertical:'middle'});
-  r += 2; BT.mergeCells(`D${r}:F${r}`); put(BT,'B'+r,'ĐẠI DIỆN BÊN NHẬN THẦU',{bold:true},CEN); put(BT,'D'+r,'ĐẠI DIỆN BÊN GIAO THẦU',{bold:true},CEN);
+  r = btLast+1; BT.mergeCells(`A${r}:F${r}`); put(BT,'A'+r,fx(T(15),f.dateLine),{italic:true,size:13},{horizontal:'right',vertical:'middle'}); BT.getRow(r).height = 31.5;
+  r++; BT.getRow(r).height = 9;
+  r++; BT.mergeCells(`D${r}:F${r}`); put(BT,'B'+r,'ĐẠI DIỆN BÊN NHẬN THẦU',{bold:true,size:13},CEN); put(BT,'D'+r,'ĐẠI DIỆN BÊN GIAO THẦU',{bold:true,size:13},CEN); BT.getRow(r).height = 21;
   BT.pageSetup.printArea = `A1:F${r+5}`;
 
   // ---- Bảng GT ----
@@ -1851,12 +1892,12 @@ async function exportHsqt(){
   t.rows.forEach((x,i)=>{ const y = gtFirst+i, b = x.bt, g = x.k==='group';
     put(GT,'A'+y,fx(`""&'BTH KL'!A${b}`,String(x.tt??'')),F13({bold:g}),CEN); put(GT,'B'+y,fx(`'BTH KL'!B${b}`,x.name),F13({bold:g}),WRAP); GT.getRow(y).height = BT.getRow(b).height*13/12;
     if(g) return;
-    put(GT,'C'+y,fx(`'BTH KL'!C${b}`,x.unit),F13(),CEN); put(GT,'D'+y,fx(`'BTH KL'!D${b}`,x.tot),F13(),RIGHT,NUM2); put(GT,'E'+y,fx(`PLHĐ!I${x.pl}`,x.price),F13(),RIGHT,NUM0);
-    put(GT,'F'+y,fx(`ROUND(D${y}*E${y},0)`,Math.round(x.amount)),F13(),RIGHT,NUM0); put(GT,'G'+y,0,F13(),RIGHT,NUM2); put(GT,'H'+y,fx(`G${y}*E${y}`,0),F13(),RIGHT,NUM0);
-    put(GT,'I'+y,fx(`'BTH KL'!E${b}`,x.tot),F13(),RIGHT,NUM2); put(GT,'J'+y,fx(`ROUND(I${y}*E${y},0)`,Math.round(x.amount)),F13(),RIGHT,NUM0);
-    put(GT,'K'+y,fx(`G${y}+I${y}`,x.tot),F13(),RIGHT,NUM2); put(GT,'L'+y,fx(`ROUND(K${y}*E${y},0)`,Math.round(x.amount)),F13(),RIGHT,NUM0);
+    put(GT,'C'+y,fx(`'BTH KL'!C${b}`,x.unit),F13(),CEN); put(GT,'D'+y,fx(`'BTH KL'!D${b}`,x.tot),F13(),RIGHT,NUM2); put(GT,'E'+y,fx(`'HỢP ĐỒNG'!I${x.pl}`,x.price),F13(),RIGHT,NUM0);
+    put(GT,'F'+y,fx(`D${y}*E${y}`,x.amount),F13(),RIGHT,NUM0); put(GT,'G'+y,0,F13(),RIGHT,NUM2); put(GT,'H'+y,fx(`G${y}*E${y}`,0),F13(),RIGHT,NUM0);
+    put(GT,'I'+y,fx(`'BTH KL'!E${b}`,x.tot),F13(),RIGHT,NUM2); put(GT,'J'+y,fx(`I${y}*E${y}`,x.amount),F13(),RIGHT,NUM0);
+    put(GT,'K'+y,fx(`G${y}+I${y}`,x.tot),F13(),RIGHT,NUM2); put(GT,'L'+y,fx(`K${y}*E${y}`,x.amount),F13(),RIGHT,NUM0);
     put(GT,'M'+y,fx(`F${y}-J${y}`,0),F13(),RIGHT,NUM0); put(GT,'N'+y,fx(`""&'BTH KL'!F${b}`,x.note||''),F13(),CEN); });
-  const gtLast = gtSub-1, S = c => `SUM(${c}${gtFirst}:${c}${gtLast})`, sumAmt = t.rows.reduce((s,x)=>s+Math.round(x.amount||0),0);
+  const gtLast = gtSub-1, S = c => `SUM(${c}${gtFirst}:${c}${gtLast})`, sumAmt = t.rows.reduce((s,x)=>s+(x.amount||0),0);
   put(GT,'B'+gtSub,'TỔNG GIÁ TRỊ TRƯỚC THUẾ VAT',F13({bold:true}));
   ['F','J','L'].forEach(c=>put(GT,c+gtSub,fx(S(c),sumAmt),F13({bold:true}),RIGHT,NUM0)); put(GT,'H'+gtSub,fx(S('H'),0),F13({bold:true}),RIGHT,NUM0); put(GT,'M'+gtSub,fx(`J${gtSub}-F${gtSub}`,0),F13({bold:true}),RIGHT,NUM0);
   put(GT,'B'+gtVat,`THUẾ VAT ${t.vatRate}%`,F13({bold:true}));
@@ -1865,8 +1906,9 @@ async function exportHsqt(){
   ['F','H','J','L'].forEach(c=>put(GT,c+gtTot,fx(`${c}${gtSub}+${c}${gtVat}`,c==='H'?0:sumAmt+Math.round(sumAmt*t.vatRate/100)),F13({bold:true}),RIGHT,NUM0)); put(GT,'M'+gtTot,fx(`J${gtTot}-F${gtTot}`,0),F13({bold:true}),RIGHT,NUM0);
   for(let y=gtSub;y<=gtTot;y++) GT.getRow(y).height = 24;
   box(GT,10,gtTot,1,14);
-  r = gtTot+1; GT.mergeCells(`J${r}:N${r}`); put(GT,'J'+r,fx(T(15),f.dateLine),F13({italic:true}),CEN);
-  r++; GT.mergeCells(`G${r}:L${r}`); put(GT,'B'+r,'ĐẠI DIỆN BÊN NHẬN THẦU',F13({bold:true}),CEN); put(GT,'G'+r,'ĐẠI DIỆN GIAO THẦU',F13({bold:true}),CEN);
+  ['G','H','K','L','M'].forEach(c=>GT.getColumn(c).hidden = true);   // mẫu ẩn: Thanh toán lần trước, Luỹ kế, Chênh lệch
+  r = gtTot+1; GT.mergeCells(`I${r}:N${r}`); put(GT,'I'+r,fx(T(15),f.dateLine),F13({italic:true}),CEN); GT.getRow(r).height = 29.45;
+  r++; GT.mergeCells(`I${r}:N${r}`); put(GT,'B'+r,'ĐẠI DIỆN BÊN NHẬN THẦU',F13({bold:true}),CEN); put(GT,'I'+r,'ĐẠI DIỆN GIAO THẦU',F13({bold:true}),CEN); GT.getRow(r).height = 36;
   GT.pageSetup.printArea = `A1:N${r+5}`;
 
   // ---- CVTT ----
@@ -1908,10 +1950,10 @@ async function exportHsqt(){
   BG.mergeCells('O3:AC3'); put(BG,'O3','Độc lập - Tự do - Hạnh phúc',G13({bold:true}),CEN);
   BG.mergeCells('B4:N4'); put(BG,'B4','---------oOo---------',G13(),CEN); BG.mergeCells('O4:AC4'); put(BG,'O4','---------oOo---------',G13(),CEN);
   put(BG,'AC5',fx(T(15),f.dateLine),G13({italic:true}),RIGHT);
-  BG.mergeCells('B7:AC7'); put(BG,'B7','BIÊN BẢN NGHIỆM THU HOÀN THÀNH HẠNG MỤC CÔNG TRÌNH\nBÀN GIAO ĐƯA VÀO SỬ DỤNG',G13({bold:true,size:14}),CEN); BG.getRow(7).height = 40;
+  BG.mergeCells('B7:AC7'); put(BG,'B7','BIÊN BẢN NGHIỆM THU HOÀN THÀNH HẠNG MỤC CÔNG TRÌNH\nBÀN GIAO ĐƯA VÀO SỬ DỤNG',G13({bold:true,size:14}),CEN); BG.getRow(7).height = 56.25;
   BG.mergeCells('B8:AC8'); put(BG,'B8',fx(T(14),'Số: '+f.nt),G13({bold:true}),CEN);
   lines.forEach((x,i)=>put(BG,'C'+(10+i),fx(`ĐNTT!A${2+i}`,x),G13()));
-  put(BG,'C17',fx(`"Hôm nay, ngày...... tháng   .... năm "&${T(17)}&", tại công trình "&${T(6)}&", chúng tôi gồm:"`,`Hôm nay, ngày...... tháng   .... năm ${f.year}, tại công trình ${f.project}, chúng tôi gồm:`),G13());
+  put(BG,'C17',fx(`"Hôm nay, ngày...... tháng   .... năm "&${T(17)}&", tại công trình "&${T(6)}`,`Hôm nay, ngày...... tháng   .... năm ${f.year}, tại công trình ${f.project}`),G13({italic:true}));
   put(BG,'C18','1. Đối tượng nghiệm thu:',G13({bold:true}));
   BG.mergeCells('D19:AC19'); put(BG,'D19',fx(`"Hạng mục: "&${T(10)}`,'Hạng mục: '+f.pkg),G13(),WRAP);
   put(BG,'C20','2. Thành phần tham gia nghiệm thu:',G13({bold:true}));
@@ -1921,8 +1963,8 @@ async function exportHsqt(){
   put(BG,'E25','Ông: '+f.rep,G13()); put(BG,'P25','Chức vụ:',G13()); put(BG,'S25',f.repTitle,G13());
   put(BG,'E26','Ông: ….............................',G13()); put(BG,'P26','Chức vụ:',G13()); put(BG,'S26','…..............................',G13());
   put(BG,'C27','3. Thời gian nghiệm thu:',G13({bold:true}));
-  put(BG,'E28','Bắt đầu:',G13()); put(BG,'G28',fx(`"8h30 ngày …. tháng …. năm "&${T(17)}`,`8h30 ngày …. tháng …. năm ${f.year}`),G13());
-  put(BG,'E29','Kết thúc:',G13()); put(BG,'G29',fx(`"9h30 ngày …. tháng …. năm "&${T(17)}`,`9h30 ngày …. tháng …. năm ${f.year}`),G13());
+  put(BG,'E28','Bắt đầu:',G13({bold:true})); put(BG,'G28',' ',G13());
+  put(BG,'E29','Kết thúc:',G13({bold:true})); put(BG,'G29',fx(`"9h30 ngày …. tháng …. năm "&${T(17)}`,`9h30 ngày …. tháng …. năm ${f.year}`),G13());
   put(BG,'C30',fx(`"Tại công trình "&${T(6)}`,'Tại công trình '+f.project),G13());
   put(BG,'C31','4. Đánh giá hạng mục công trình xây dựng, công trình xây dựng:',G13({bold:true}));
   put(BG,'C32','a.',G13()); put(BG,'D32','Về tài liệu làm căn cứ nghiệm thu:',G13());
@@ -1930,13 +1972,13 @@ async function exportHsqt(){
   put(BG,'D34','-Tài liệu thiết kế được phê duyệt.',G13()); put(BG,'D35','-Tiêu chuẩn, quy phạm xây dựng được áp dụng;',G13()); put(BG,'D36','-Hồ sơ nghiệm thu;',G13());
   put(BG,'C37','b.',G13()); put(BG,'D37','Khối lượng nghiệm thu hoàn thành:',G13()); put(BG,'D38','- Bảng xác nhận khối lượng nghiệm thu hoàn thành',G13());
   put(BG,'C39','c.',G13()); put(BG,'D39','Về chất lượng hạng mục công trình xây dựng, công trình xây dựng:',G13());
-  BG.mergeCells('D40:AC40'); put(BG,'D40','- Đạt yêu cầu chất lượng, thực hiện đúng theo thiết kế đã duyệt, tuân thủ các tiêu chuẩn kỹ thuật được áp dụng.',G13(),WRAP); BG.getRow(40).height = 34;
+  BG.mergeCells('D40:AC40'); put(BG,'D40','- Đạt yêu cầu chất lượng, thực hiện đúng theo thiết kế đã duyệt, tuân thủ các tiêu chuẩn kỹ thuật áp dụng.',G13(),WRAP); BG.getRow(40).height = 34;
   put(BG,'C41','5.Kết luận:',G13({bold:true}));
-  BG.mergeCells('D42:AC42'); put(BG,'D42','- Chấp nhận nghiệm thu hoàn thành hạng mục công trình xây dựng để bàn giao đưa vào sử dụng',G13(),WRAP); BG.getRow(42).height = 34;
+  BG.mergeCells('D42:AC42'); put(BG,'D42','- Chấp nhận nghiệm thu hoàn thành hạng mục công trình xây dựng để bàn giao đưa vào sử dụng.',G13(),WRAP); BG.getRow(42).height = 34;
   put(BG,'D43','Các yêu cầu khác (nếu có):  Không',G13());
   put(BG,'C45','6.Các thành phần trực tiếp tham gia nghiệm thu:',G13({bold:true}));
-  BG.mergeCells('C47:N47'); put(BG,'C47','ĐẠI DIỆN BÊN GIAO THẦU',G13({bold:true}),CEN); BG.mergeCells('O47:AC47'); put(BG,'O47','ĐẠI DIỆN BÊN NHẬN THẦU',G13({bold:true}),CEN);
-  BG.pageSetup.printArea = 'B1:AC52';
+  put(BG,'G47','ĐẠI DIỆN BÊN GIAO THẦU',G13({bold:true}),{horizontal:'center',vertical:'middle'}); put(BG,'X47','ĐẠI DIỆN BÊN NHẬN THẦU',G13({bold:true}),{horizontal:'center',vertical:'middle'});
+  BG.pageSetup.printArea = 'B1:AC50';
 
 
   const buf = await wb.xlsx.writeBuffer();
@@ -2400,56 +2442,53 @@ async function exportBbbh(){
   if(!state.items.length){ toast('Báo giá chưa có hạng mục nào'); return; }
   const t = kdData(), q = quoteData();
   const wb = new ExcelJS.Workbook();
+  // Bố cục theo mẫu "BBBG- CHUAN.xlsx" của Mia (13/12/2026): bắt đầu từ dòng 1, cỡ chữ 13, bảng không có dòng nhóm A/B
   const ws = wb.addWorksheet('BBBG', {pageSetup:{paperSize:9, orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0,
-    margins:{left:0.59,right:0.39,top:0.39,bottom:0.39,header:0.3,footer:0.3}}, views:[{showGridLines:false}]});
-  [8.86,46.43,8.86,10.29,9.43,13,10.57].forEach((w,i)=>ws.getColumn(i+1).width=w);
-  const F = (o={}) => Object.assign({name:'Times New Roman', size:12}, o);
+    margins:{left:0.71,right:0.43,top:0.55,bottom:0.75,header:0.3,footer:0.3}}, views:[{showGridLines:false}]});
+  [6.71,52,8.43,13.29,9.14,10.71,9.29].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const F = (o={}) => Object.assign({name:'Times New Roman', size:13}, o);
   const CEN = {horizontal:'center', vertical:'middle', wrapText:true}, LEFT = {horizontal:'left', vertical:'middle'}, WRAP = {horizontal:'left', vertical:'middle', wrapText:true};
   const YELLOW = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFF00'}};
   const set = (addr, v, font={}, al=LEFT) => { const c = ws.getCell(addr); c.value = v; c.font = F(font); c.alignment = al; return c; };
   const blank = '………………………';
-  const fill = (addr, label, v, font={}) => { const c = set(addr, label + (v || blank), font); if(!v) c.fill = YELLOW; };
-  const H = {1:12,2:34.5,3:20.25,4:11.25,7:33,8:11.25,9:20.25,10:33,11:3,12:21,13:21,14:21,15:21,16:21,17:21,18:21,19:21,20:23.25,21:23.25,22:16.5,24:36};
+  const fill = (addr, label, v, font={}, al=LEFT) => { const c = set(addr, label + (v || blank), font, al); if(!v) c.fill = YELLOW; };
+  const H = {1:42,2:19.5,3:17.25,5:29.25,6:25.5,7:27.75,8:32.25,9:42,10:22.5,11:22.5,12:24,13:24,14:24,15:24,16:24,18:30.75,19:42.75};
   Object.entries(H).forEach(([r,h])=>ws.getRow(+r).height = h);
-  ws.mergeCells('A2:B2'); set('A2', q.co.name || 'CÔNG TY TNHH CÔNG NGHỆ HOA VĨ', {bold:true}, CEN);
-  ws.mergeCells('C2:G2'); set('C2', 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', {bold:true}, CEN);
-  ws.mergeCells('A3:B4'); ws.mergeCells('C3:G3'); set('C3', 'Độc lập – Tự do – Hạnh phúc', {bold:true}, {horizontal:'center', vertical:'top', wrapText:true});
-  ws.mergeCells('C4:F4'); ws.mergeCells('C5:G5'); set('C5', `Ninh Bình, ngày      tháng     năm  ${t.yy}`, {bold:true, italic:true}, {horizontal:'center'});
-  ws.mergeCells('A7:G7'); set('A7', '   BIÊN BẢN GIAO NHẬN', {bold:true, size:20}, CEN);
-  ws.mergeCells('A9:G9');
+  ws.mergeCells('A1:B1'); set('A1', q.co.name || 'CÔNG TY TNHH CÔNG NGHỆ HOA VĨ', {bold:true}, CEN);
+  ws.mergeCells('C1:G1'); set('C1', 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', {bold:true}, CEN);
+  ws.mergeCells('A2:B2'); ws.mergeCells('C2:G2'); set('C2', 'Độc lập – Tự do – Hạnh phúc', {bold:true}, {horizontal:'center', vertical:'top', wrapText:true});
+  ws.mergeCells('C3:G3'); set('C3', `………..., ngày      tháng     năm  ${t.yy}`, {bold:true, italic:true}, {horizontal:'center'});
+  ws.mergeCells('A5:G5'); set('A5', '   BIÊN BẢN GIAO NHẬN HÀNG HOÁ', {bold:true}, {horizontal:'center', vertical:'middle'});
+  ws.mergeCells('A6:G6');
   const sign = t.sign ? `${t.sign.d}/${t.sign.m}/${t.sign.y}` : '';
-  const c9 = set('A9', `Căn cứ Hợp đồng kinh tế số ${t.contract || blank} ký ngày ${sign || blank}`, {italic:true}); if(!t.contract || !sign) c9.fill = YELLOW;
-  ws.mergeCells('A10:G10'); set('A10', `Hôm nay, ngày      tháng   năm ${t.yy} tại Ninh Bình. Chúng tôi gồm: `, {}, WRAP);
-  fill('A12', 'ĐẠI DIỆN BÊN A: ', String(t.customer||'').toUpperCase(), {bold:true});
-  ws.mergeCells('A13:G13'); fill('A13', 'Địa chỉ  : ', val('#kAAddr')); ws.getCell('A13').alignment = WRAP;
-  fill('A14', 'MST : ', val('#kATax'));
-  set('A15', 'Đại diện Ông ………………………………………….  Chức vụ: …………………………');
-  set('A16', 'Đại diện Ông ………………………………………….  Chức vụ: …………………………');
-  set('A17', `ĐẠI DIỆN BÊN B  : ${q.co.name}`, {bold:true});
-  set('A18', `Địa chỉ  : ${q.co.addr}`);
-  set('A19', 'Điện thoại: 024.3540.2591            Fax :024.3540.2591');
-  set('A20', `Đại diện: ${val('#xSign2') || 'Nguyễn Duy Long'}                                   Chức vụ: CBKT`);
-  set('A21', 'Hai bên cùng nhau thống nhất số lượng giao hàng  như sau:');
+  const c6 = set('A6', `Căn cứ Hợp đồng kinh tế số: ${t.contract || blank} ký ngày ${sign || blank}`, {italic:true}); if(!t.contract || !sign) c6.fill = YELLOW;
+  ws.mergeCells('A7:G7'); set('A7', `Hôm nay, ngày      tháng   năm ${t.yy} tại………….. Chúng tôi gồm: `, {}, WRAP);
+  ws.mergeCells('A8:G8'); fill('A8', 'ĐẠI DIỆN BÊN A: ', String(t.customer||'').toUpperCase(), {bold:true}, WRAP);
+  ws.mergeCells('A9:G9'); fill('A9', 'Địa chỉ  : ', val('#kAAddr'), {}, WRAP);
+  fill('A10', 'MST :  ', val('#kATax'));
+  set('A11', 'Đại diện Ông/Bà:  ………………………………………….  Chức vụ: …………………………');
+  ws.mergeCells('A12:G12'); set('A12', `ĐẠI DIỆN BÊN B  : ${q.co.name}`, {bold:true});
+  set('A13', `Địa chỉ  : ${q.co.addr}`);
+  set('A14', 'Điện thoại: 024.3540.2591            Fax :024.3540.2591');
+  set('A15', `Đại diện: ${val('#kdRepB') || 'Vũ Văn Chiến'}                                 Chức vụ: ${val('#kdRepBTitle') || 'CBKT'}`);
+  set('A16', 'Hai bên cùng nhau thống nhất số lượng giao hàng  như sau:');
   // bảng
-  ['A23:A24','B23:B24','C23:C24','D23:E23','F23:F24','G23:G24'].forEach(m=>ws.mergeCells(m));
-  [['A23','STT'],['B23','Quy Cách'],['C23','Đơn vị'],['D23','Kích thước '],['F23','Số lượng'],['G23','Ghi chú'],['D24','Rộng \n(mm)'],['E24','Cao \n(mm)']]
+  ['A18:A19','B18:B19','C18:C19','D18:E18','F18:F19','G18:G19'].forEach(m=>ws.mergeCells(m));
+  [['A18','STT'],['B18','Quy Cách'],['C18','Đơn vị'],['D18','Kích thước '],['F18','Số lượng'],['G18','Ghi chú'],['D19','Rộng \n(mm)'],['E19','Cao \n(mm)']]
     .forEach(([a,v])=>set(a, v, {bold:true}, CEN));
-  let r = 25;
-  ws.getRow(r).height = t.goods.length > 34 ? 33 : 20;
-  set('A'+r, 'A', {bold:true}, CEN); set('B'+r, t.goods.toUpperCase(), {bold:true}, {vertical:'middle', wrapText:true}); set('G'+r, '', {bold:true, italic:true}, CEN);
-  const first = r+1;
-  t.items.forEach((it,i)=>{ r++; ws.getRow(r).height = (it.name.length + (it.hasAcc?22:0)) > 50 ? 33 : 18;
-    set('A'+r, i+1, {}, CEN); set('B'+r, it.name + (it.hasAcc ? ', đã bao gồm phụ kiện' : ''), {}, {vertical:'middle', wrapText:true});
+  const pad = s => String(s).replace(/(^|\s)([1-9]) cánh/g, (_,a,n)=>`${a}0${n} cánh`);   // mẫu ghi "01 cánh", "02 cánh"
+  let r = 19; const first = r+1;
+  t.items.forEach((it,i)=>{ r++; ws.getRow(r).height = 43.5;
+    set('A'+r, i+1, {}, CEN); set('B'+r, pad(it.name) + (it.hasAcc ? ', đã bao gồm phụ kiện' : ''), {}, {vertical:'middle', wrapText:true});
     set('C'+r, 'Bộ', {}, CEN); set('D'+r, it.w, {}, CEN); set('E'+r, it.h, {}, CEN); set('F'+r, it.qty, {}, CEN); set('G'+r, it.code, {}, CEN); });
-  r++; set('A'+r, 'B', {bold:true}, CEN); set('B'+r, 'TỔNG CỘNG', {bold:true}, {vertical:'middle'});
+  r++; ws.getRow(r).height = 33.75; set('B'+r, 'TỔNG CỘNG', {bold:true}, {vertical:'middle'});
   const c = ws.getCell('F'+r); c.value = {formula:`SUM(F${first}:F${r-1})`, result:t.items.reduce((s,x)=>s+(+x.qty||0),0)}; c.font = F({bold:true}); c.alignment = CEN;
   const thin = {style:'thin', color:{argb:'FF000000'}};
-  for(let y=23;y<=r;y++) for(let x=1;x<=7;x++){ const cc = ws.getRow(y).getCell(x); cc.border = {top:thin,left:thin,bottom:thin,right:thin}; if(!cc.font || !cc.font.name) cc.font = F(); }
-  r++; ws.mergeCells(`A${r}:F${r}`); set('A'+r, 'Bên A xác nhận Bên B đã giao cho Bên A đúng chủng loại và đủ số lượng hàng như trên. ', {}, WRAP); ws.getRow(r).height = 31;
-  r++; ws.mergeCells(`A${r}:F${r}`); set('A'+r, 'Hai bên đồng ý, thống nhất ký tên. Biên bản được lập thành 04 bản,  bên B giữ 02 bản, bên A giữ 02 bản có giá trị pháp lý như nhau.', {}, WRAP); ws.getRow(r).height = 38;
-  r++; ws.mergeCells(`A${r}:F${r}`); ws.getRow(r).height = 15;
-  r++; ws.mergeCells(`A${r}:B${r}`); ws.mergeCells(`D${r}:F${r}`); set('A'+r, 'ĐẠI DIỆN BÊN A', {bold:true, size:14}, CEN); set('D'+r, 'ĐẠI DIỆN BÊN B', {bold:true, size:14}, {horizontal:'center'}); ws.getRow(r).height = 20.4;
-  r++; ws.mergeCells(`A${r}:B${r}`); ws.mergeCells(`D${r}:F${r}`); set('A'+r, '(Bên nhận hàng)', {bold:true}, CEN); set('D'+r, '(Bên giao hàng)', {bold:true}, {horizontal:'center'});
+  for(let y=18;y<=r;y++) for(let x=1;x<=7;x++){ const cc = ws.getRow(y).getCell(x); cc.border = {top:thin,left:thin,bottom:thin,right:thin}; if(!cc.font || !cc.font.name) cc.font = F(); }
+  r++; ws.mergeCells(`A${r}:G${r}`); set('A'+r, 'Bên A xác nhận Bên B đã giao cho Bên A đúng chủng loại và đủ số lượng hàng như trên. ', {}, WRAP); ws.getRow(r).height = 33.75;
+  r++; ws.mergeCells(`A${r}:G${r}`); set('A'+r, 'Hai bên đồng ý, thống nhất ký tên. Biên bản được lập thành 04 bản,  bên B giữ 02 bản, bên A giữ 02 bản có giá trị pháp lý như nhau.', {}, WRAP); ws.getRow(r).height = 37.5;
+  r++; ws.mergeCells(`A${r}:B${r}`); ws.mergeCells(`D${r}:F${r}`); set('A'+r, 'ĐẠI DIỆN BÊN A', {bold:true}, CEN); set('D'+r, 'ĐẠI DIỆN BÊN B', {bold:true}, {horizontal:'center'}); ws.getRow(r).height = 21;
+  r++; ws.mergeCells(`A${r}:B${r}`); ws.mergeCells(`D${r}:F${r}`); set('A'+r, '(Bên nhận hàng)', {bold:true}, CEN); set('D'+r, '(Bên giao hàng)', {bold:true}, {horizontal:'center'}); ws.getRow(r).height = 26.25;
   ws.pageSetup.printArea = `A1:G${r+6}`;
   const buf = await wb.xlsx.writeBuffer();
   saveBlob(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `BBBH_${fileBase()}.xlsx`);
