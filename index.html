@@ -507,7 +507,7 @@ const PRODUCTS = [
   {id:'p7', name:'Rèm cuốn ngăn cháy', pad:[200,600], spec:'MÀN RÈM CUỐN NGĂN CHÁY EI60:\n- Màn cuốn rèm vải Silica gồm 7 lớp vật liệu chống cháy tổng tấm dày 25 mm.\n- Thanh ray dẫn hướng hai bên của màn ngăn cháy được cấu tạo từ thép tấm dày 1.2mm gấp U kích thước 80mm x 120mm.\n- Trục cuốn bằng thép đường kính bao ngoài 114mm, dày 2.0mm.\n- Hộp kỹ thuật bảo vệ bằng sắt hộp và bọc kín chất liệu ngăn cháy, tôn dày 1.0 mm.\n- Hộp điều khiển và motor chuyên dụng cho cửa chống cháy\n- Kích thước báo giá là kích thước phủ bì tính theo KTTT ô chờ rộng cộng 200mm, cao cộng 600mm.'},
   {id:'p8', name:'Cửa cuốn thép chống cháy'},
   {id:'p9', name:'Cửa cuốn sập chống cháy'},
-  {id:'p15', name:'Cửa cuốn nhanh', size:[3000,3000], spec:'CỬA CUỐN NHANH:\n- Màn cửa: bạt PVC dày 1,2mm, có dải ô nhìn trong suốt\n- Ray dẫn hướng và hộp che trục: thép mạ kẽm sơn tĩnh điện màu {mau}\n- Motor servo kèm tủ điều khiển biến tần, tốc độ mở 0,8–1,5 m/s\n- Cảm biến hồng ngoại an toàn chống va chạm, nút bấm đóng/mở'},   // quy cách, KT do Claude đề xuất, chờ Mia chốt
+  {id:'p15', name:'Cửa cuốn nhanh', size:[3000,3000], fixedPrice:2700000, spec:'CỬA CUỐN NHANH:\n- Màn cửa: bạt PVC dày 1,2mm, có dải ô nhìn trong suốt\n- Ray dẫn hướng và hộp che trục: thép mạ kẽm sơn tĩnh điện màu {mau}\n- Motor servo kèm tủ điều khiển biến tần, tốc độ mở 0,8–1,5 m/s\n- Cảm biến hồng ngoại an toàn chống va chạm, nút bấm đóng/mở'},   // đơn giá 2.700.000/m² (Mia chốt 15/12); quy cách, KT do Claude đề xuất
   {id:'p10', name:'Vách kính chống cháy', spec:'VÁCH KÍNH CHỐNG CHÁY:\n- Thép mạ điện làm khung: 1,4mm\n- Kính chống cháy dày 27mm\n- Sơn tĩnh điện hoàn thiện màu {mau}'},
   {id:'p11', name:'Cửa xoay chiều chống cháy', fixedPrice:1800000, spec:'CỬA XOAY CHIỀU CHỐNG CHÁY:\n- Thép làm cánh dày: 0.8mm;\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Độ rộng cửa khung: 110mm\n- Màu hoàn thiện: {mau}'},
   {id:'p12', name:'Cửa kính chống cháy xoay chiều', fixedPrice:5000000, spec:'CỬA KÍNH CHỐNG CHÁY XOAY CHIỀU:\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Kính chống cháy dày 25mm\n- Màu hoàn thiện: {mau}'},
@@ -557,6 +557,7 @@ const ACC_SETS = {
   p5: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p13: [['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p11: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],
+  p15: [[INSTALL,null,300000]],   // cửa cuốn nhanh: lắp đặt 300.000/m² (Mia chốt 15/12)
   p12: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],   // cửa kính xoay chiều: phụ kiện như p11   // cửa xoay chiều (Mia chốt 09/12)   // vách kính trên vách Panel
   p6: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   // Cửa thép an toàn: phụ kiện như cửa chống cháy, đổi kính & giá lắp đặt 300.000
