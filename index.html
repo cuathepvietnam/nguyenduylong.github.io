@@ -507,6 +507,7 @@ const PRODUCTS = [
   {id:'p7', name:'Rèm cuốn ngăn cháy', pad:[200,600], spec:'MÀN RÈM CUỐN NGĂN CHÁY EI60:\n- Màn cuốn rèm vải Silica gồm 7 lớp vật liệu chống cháy tổng tấm dày 25 mm.\n- Thanh ray dẫn hướng hai bên của màn ngăn cháy được cấu tạo từ thép tấm dày 1.2mm gấp U kích thước 80mm x 120mm.\n- Trục cuốn bằng thép đường kính bao ngoài 114mm, dày 2.0mm.\n- Hộp kỹ thuật bảo vệ bằng sắt hộp và bọc kín chất liệu ngăn cháy, tôn dày 1.0 mm.\n- Hộp điều khiển và motor chuyên dụng cho cửa chống cháy\n- Kích thước báo giá là kích thước phủ bì tính theo KTTT ô chờ rộng cộng 200mm, cao cộng 600mm.'},
   {id:'p8', name:'Cửa cuốn thép chống cháy'},
   {id:'p9', name:'Cửa cuốn sập chống cháy'},
+  {id:'p15', name:'Cửa cuốn nhanh', size:[3000,3000], fixedPrice:2700000, spec:'CỬA CUỐN NHANH:\n- Màn cửa: bạt PVC dày 1,2mm, có dải ô nhìn trong suốt\n- Ray dẫn hướng và hộp che trục: thép mạ kẽm sơn tĩnh điện màu {mau}\n- Motor servo kèm tủ điều khiển biến tần, tốc độ mở 0,8–1,5 m/s\n- Cảm biến hồng ngoại an toàn chống va chạm, nút bấm đóng/mở'},   // đơn giá 2.700.000/m² (Mia chốt 15/12); quy cách, KT do Claude đề xuất
   {id:'p10', name:'Vách kính chống cháy', spec:'VÁCH KÍNH CHỐNG CHÁY:\n- Thép mạ điện làm khung: 1,4mm\n- Kính chống cháy dày 27mm\n- Sơn tĩnh điện hoàn thiện màu {mau}'},
   {id:'p11', name:'Cửa xoay chiều chống cháy', fixedPrice:1800000, spec:'CỬA XOAY CHIỀU CHỐNG CHÁY:\n- Thép làm cánh dày: 0.8mm;\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Độ rộng cửa khung: 110mm\n- Màu hoàn thiện: {mau}'},
   {id:'p12', name:'Cửa kính chống cháy xoay chiều', fixedPrice:5000000, spec:'CỬA KÍNH CHỐNG CHÁY XOAY CHIỀU:\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Kính chống cháy dày 25mm\n- Màu hoàn thiện: {mau}'},
@@ -556,6 +557,7 @@ const ACC_SETS = {
   p5: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',1],['Bản lề Inox B504030, Jsaian',4],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p13: [['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   p11: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],
+  p15: [[INSTALL,null,300000]],   // cửa cuốn nhanh: lắp đặt 300.000/m² (Mia chốt 15/12)
   p12: [['Bản lề âm sàn không điểm dừng Kinlong',2],['Khoá bản lề âm sàn Kinlong',2],['Tay kéo chữ H Kinlong',2]],   // cửa kính xoay chiều: phụ kiện như p11   // cửa xoay chiều (Mia chốt 09/12)   // vách kính trên vách Panel
   p6: [['Khoá phân thể RK6072N, Jsaian',1],['Tay co thuỷ lực RK1800, Jsaian',2],['Bản lề Inox B504030, Jsaian',8],['Chốt âm cửa 2 cánh',2],['Chèn vật liệu ngăn cháy vào khung bao'],['Lắp đặt, vận chuyển, hoàn thiện']],
   // Cửa thép an toàn: phụ kiện như cửa chống cháy, đổi kính & giá lắp đặt 300.000
@@ -633,8 +635,8 @@ const doorSVG = `<svg viewBox="0 0 60 90" fill="none" stroke="currentColor" stro
 /* Hình minh hoạ mặt đứng cửa (chống cháy / an toàn, 1 hoặc 2 cánh): vẽ theo rộng × cao, màu hoàn thiện và phụ kiện của hạng mục */
 const ART_PRODUCTS = {p1:1, p2:2, p3:1, p4:2, p5:1, p6:2, p14:2};   // số cánh
 const UNEQUAL = {p14:2/3};   // cửa cánh lệch: tỉ lệ cánh chính (cánh phải, có khoá) trên tổng chiều rộng lọt lòng
-/* Hình minh hoạ cho các hạng mục khác: rèm cuốn, cửa cuốn, cửa cuốn sập, vách kính, cửa xoay chiều (thép / kính) */
-const OTHER_ART = {p7:'curtain', p8:'shutter', p9:'drop', p10:'glasswall', p11:'swing', p12:'glassswing', p13:'panelglass'};
+/* Hình minh hoạ cho các hạng mục khác: rèm cuốn, cửa cuốn, cửa cuốn sập, cửa cuốn nhanh, vách kính, cửa xoay chiều (thép / kính) */
+const OTHER_ART = {p7:'curtain', p8:'shutter', p9:'drop', p10:'glasswall', p11:'swing', p12:'glassswing', p13:'panelglass', p15:'rapid'};
 const hasArt = id => !!(ART_PRODUCTS[id] || OTHER_ART[id]);
 function otherArt(it, pre='d'){
   const kind = OTHER_ART[it.product], id = pre+it.uid, ink = '#1E3A5F', wood = it.finish==='Vân gỗ';
@@ -647,7 +649,7 @@ function otherArt(it, pre='d'){
   let g = '', defs = `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CFE6F3"/><stop offset="1" stop-color="#8FB8D0"/></linearGradient>
     <pattern id="${id}w" x="0" y="0" width="160" height="${H}" patternUnits="userSpaceOnUse"><rect width="160" height="${H}" fill="#9A6A3F"/><path d="M20 0 C40 ${H*0.3} 0 ${H*0.6} 25 ${H}" stroke="#7E5431" stroke-width="10" fill="none" opacity=".7"/><path d="M90 0 C110 ${H*0.4} 70 ${H*0.7} 95 ${H}" stroke="#B07D4E" stroke-width="14" fill="none" opacity=".6"/></pattern>`;
   const shine = (x,y,w,h) => `<path d="M${x+w*0.2} ${y+h*0.7} L${x+w*0.55} ${y+h*0.25} M${x+w*0.45} ${y+h*0.8} L${x+w*0.8} ${y+h*0.35}" stroke="#fff" stroke-width="12" opacity=".55"/>`;
-  if(kind==='curtain' || kind==='shutter' || kind==='drop'){
+  if(kind==='curtain' || kind==='shutter' || kind==='drop' || kind==='rapid'){
     const box = Math.min(500, Math.max(300, H*0.14)), rail = Math.min(120, W*0.08), cx = x0+rail, cw = W-2*rail;
     const low = kind==='drop' ? 0.62 : 1;                                     // cửa cuốn sập: vẽ đang hạ xuống
     const cy = y0+box, ch = (H-box)*low;
@@ -656,6 +658,11 @@ function otherArt(it, pre='d'){
       g += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#E9E1CF" stroke="#666" stroke-width="5"/>`;
       for(let y=cy+260; y<cy+ch-80; y+=260) g += `<path d="M${cx} ${y} H${cx+cw}" stroke="#B9AE95" stroke-width="5" stroke-dasharray="30 18"/>`;
       for(let x=cx+cw/4; x<cx+cw-10; x+=cw/4) g += `<path d="M${x} ${cy} V${cy+ch}" stroke="#D2C7AE" stroke-width="3"/>`;
+    } else if(kind==='rapid'){   // cửa cuốn nhanh: màn bạt PVC, dải ô nhìn trong suốt, thanh gió ngang
+      const vy = cy+ch*0.35, vh2 = Math.min(500, ch*0.18);
+      g += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#2F5D8C" stroke="#333" stroke-width="5"/>`;
+      g += `<rect x="${cx}" y="${vy}" width="${cw}" height="${vh2}" fill="url(#${id}g)" opacity=".9" stroke="#333" stroke-width="4"/>${shine(cx+cw*0.3,vy,cw*0.4,vh2)}`;
+      for(let y=cy+ch*0.18; y<cy+ch-120; y+=ch*0.22) if(y<vy-40 || y>vy+vh2+40) g += `<path d="M${cx} ${y} H${cx+cw}" stroke="#1E3A5F" stroke-width="10" opacity=".6"/>`;
     } else {
       g += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="${steel}" stroke="#555" stroke-width="5"/>`;
       for(let y=cy+90; y<cy+ch-60; y+=90) g += `<path d="M${cx} ${y} H${cx+cw}" stroke="#7D858E" stroke-width="6"/><path d="M${cx} ${y+8} H${cx+cw}" stroke="#F2F4F6" stroke-width="3" opacity=".7"/>`;
@@ -704,7 +711,7 @@ function otherArt(it, pre='d'){
   g += dim(x0-M-160*S, y0, x0-M-160*S, y0+H, showH.toLocaleString('vi-VN'), true);
   if(it.code) g += `<text x="${x0+W/2}" y="${y0-M-24*S}" text-anchor="middle" font-size="${70*S}" font-weight="700" fill="${ink}" ${FONT}>${esc(it.code)}</text>`;
   const name = (PRODUCTS.find(x=>x.id===it.product)||{}).name || '';
-  return `<svg class="door-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw+(kind==='curtain'||kind==='shutter'||kind==='drop'?160:0)} ${vh}" role="img" aria-label="${esc(name)} ${showW}×${showH} mm">${'<defs>'+defs+'</defs>'}${g}</svg>`;
+  return `<svg class="door-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw+(kind==='curtain'||kind==='shutter'||kind==='drop'||kind==='rapid'?160:0)} ${vh}" role="img" aria-label="${esc(name)} ${showW}×${showH} mm">${'<defs>'+defs+'</defs>'}${g}</svg>`;
 }
 function doorArt(it, pre='d'){
   if(OTHER_ART[it.product]) return otherArt(it, pre);
@@ -970,7 +977,7 @@ const ZH = {
   'Cửa thép an toàn 1 cánh':'单扇钢质安全门', 'Cửa thép an toàn 2 cánh':'双扇钢质安全门',
   'Cửa thép chống cháy 1 cánh trên vách Panel':'彩钢板墙单扇钢质防火门', 'Cửa thép chống cháy 2 cánh trên vách Panel':'彩钢板墙双扇钢质防火门',
   'Chèn vật liệu ngăn cháy vào khung bao':'门框内填充防火材料',
-  'Rèm cuốn ngăn cháy':'布质防火卷帘', 'Cửa cuốn thép chống cháy':'钢质防火卷帘门', 'Cửa cuốn sập chống cháy':'下落式防火卷帘门',
+  'Rèm cuốn ngăn cháy':'布质防火卷帘', 'Cửa cuốn thép chống cháy':'钢质防火卷帘门', 'Cửa cuốn sập chống cháy':'下落式防火卷帘门', 'Cửa cuốn nhanh':'快速卷帘门', 'CỬA CUỐN NHANH':'快速卷帘门',
   'Vách kính chống cháy':'防火玻璃隔墙', 'VÁCH KÍNH CHỐNG CHÁY':'防火玻璃隔墙', 'Vách kính chống cháy trên vách Panel':'彩钢板墙防火玻璃窗', 'VÁCH KÍNH CHỐNG CHÁY TRÊN VÁCH PANEL':'彩钢板墙防火玻璃窗', 'Cửa xoay chiều chống cháy':'双向开启防火门', 'Cửa kính chống cháy xoay chiều':'双向开启防火玻璃门',
   // màu
   'Ghi sáng':'浅灰色', 'Vân gỗ':'木纹色',
@@ -999,6 +1006,11 @@ const SPEC_ZH = [
   [/^-?\s*Màu hoàn thiện\s*:\s*(.+?);?$/i, m=>`- 颜色：${zhOf(m[1].charAt(0).toUpperCase()+m[1].slice(1))||m[1]}`],
   [/^-?\s*Độ rộng c(?:ủa|ửa) khung\s*:\s*(.+?);?$/i, m=>`- 门框宽度：${m[1]}`],
   [/^-?\s*Kính chống cháy dày\s*([\d.,]+)\s*mm\.?$/i, m=>`- 防火玻璃厚度：${m[1].replace(',','.')}mm`],
+  // Cửa cuốn nhanh (p15)
+  [/^-?\s*Màn cửa\s*:\s*bạt PVC dày\s*([\d.,]+)\s*mm.*$/i, m=>`- 门帘：${m[1].replace(',','.')}mm厚PVC帘布，带透明视窗`],
+  [/^-?\s*Ray dẫn hướng và hộp che trục\s*:.*màu\s+(.+?);?$/i, m=>`- 导轨及卷轴罩：镀锌钢板静电喷涂，颜色：${zhOf(m[1].charAt(0).toUpperCase()+m[1].slice(1))||m[1]}`],
+  [/^-?\s*Motor servo.*?tốc độ mở\s*(.+?)\s*m\/s\.?$/i, m=>`- 伺服电机及变频控制箱，开启速度${m[1].replace(/,/g,'.')}米/秒`],
+  [/^-?\s*Cảm biến hồng ngoại an toàn.*$/i, ()=>`- 红外线安全防撞感应器、开关按钮`],
   // Rèm cuốn ngăn cháy (p7)
   [/^-?\s*Màn cuốn rèm vải Silica gồm\s*(\d+)\s*lớp.*?dày\s*([\d.,]+)\s*mm\.?$/i, m=>`- 帘面采用硅质防火布，由${m[1]}层防火材料组成，总厚度${m[2].replace(',','.')}mm。`],
   [/^-?\s*Thanh ray dẫn hướng.*?dày\s*([\d.,]+)\s*mm gấp U kích thước\s*([\d.,]+)\s*mm\s*x\s*([\d.,]+)\s*mm\.?$/i, m=>`- 两侧导轨采用${m[1].replace(',','.')}mm厚钢板折弯成U形，尺寸${m[2]}mm×${m[3]}mm。`],
