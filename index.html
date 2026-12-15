@@ -507,7 +507,7 @@ const PRODUCTS = [
   {id:'p7', name:'Rèm cuốn ngăn cháy', pad:[200,600], spec:'MÀN RÈM CUỐN NGĂN CHÁY EI60:\n- Màn cuốn rèm vải Silica gồm 7 lớp vật liệu chống cháy tổng tấm dày 25 mm.\n- Thanh ray dẫn hướng hai bên của màn ngăn cháy được cấu tạo từ thép tấm dày 1.2mm gấp U kích thước 80mm x 120mm.\n- Trục cuốn bằng thép đường kính bao ngoài 114mm, dày 2.0mm.\n- Hộp kỹ thuật bảo vệ bằng sắt hộp và bọc kín chất liệu ngăn cháy, tôn dày 1.0 mm.\n- Hộp điều khiển và motor chuyên dụng cho cửa chống cháy\n- Kích thước báo giá là kích thước phủ bì tính theo KTTT ô chờ rộng cộng 200mm, cao cộng 600mm.'},
   {id:'p8', name:'Cửa cuốn thép chống cháy'},
   {id:'p9', name:'Cửa cuốn sập chống cháy'},
-  {id:'p15', name:'Cửa cuốn nhanh', size:[3000,3000], pad:[200,500], fixedPrice:2700000, spec:'CỬA CUỐN NHANH:\n- Màn cửa: bạt PVC dày 1,2mm, có dải ô nhìn trong suốt\n- Ray dẫn hướng và hộp che trục: thép mạ kẽm sơn tĩnh điện màu {mau}\n- Motor servo kèm tủ điều khiển biến tần, tốc độ mở 0,8–1,5 m/s\n- Cảm biến hồng ngoại an toàn chống va chạm, nút bấm đóng/mở\n- Kích thước báo giá là kích thước phủ bì tính theo KTTT ô chờ rộng cộng 200mm, cao cộng 500mm.'},   // đơn giá 2.700.000/m² (Mia chốt 15/12); quy cách, KT do Claude đề xuất
+  {id:'p15', name:'Cửa cuốn nhanh', size:[3000,3000], pad:[200,500], fixedPrice:2700000, spec:'CỬA CUỐN NHANH:\n- Màn cửa: bạt PVC dày 1,2mm, có dải ô nhìn trong suốt\n- Ray dẫn hướng và hộp che trục: thép mạ kẽm sơn tĩnh điện màu {mau}\n- Motor servo kèm tủ điều khiển biến tần, tốc độ mở 0,8–1,5 m/s\n- Cảm biến hồng ngoại an toàn chống va chạm, nút bấm đóng/mở\n- Kích thước tính giá là kích thước thông thuỷ cộng thêm 200mm (chiều rộng), 500mm (chiều cao)'},   // đơn giá 2.700.000/m² (Mia chốt 15/12); quy cách, KT do Claude đề xuất
   {id:'p10', name:'Vách kính chống cháy', spec:'VÁCH KÍNH CHỐNG CHÁY:\n- Thép mạ điện làm khung: 1,4mm\n- Kính chống cháy dày 27mm\n- Sơn tĩnh điện hoàn thiện màu {mau}'},
   {id:'p11', name:'Cửa xoay chiều chống cháy', fixedPrice:1800000, spec:'CỬA XOAY CHIỀU CHỐNG CHÁY:\n- Thép làm cánh dày: 0.8mm;\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Độ rộng cửa khung: 110mm\n- Màu hoàn thiện: {mau}'},
   {id:'p12', name:'Cửa kính chống cháy xoay chiều', fixedPrice:5000000, spec:'CỬA KÍNH CHỐNG CHÁY XOAY CHIỀU:\n- Thép làm khung dày : 1.4mm\n- Độ dày cánh: 50mm\n- Kính chống cháy dày 25mm\n- Màu hoàn thiện: {mau}'},
@@ -1011,6 +1011,7 @@ const SPEC_ZH = [
   [/^-?\s*Ray dẫn hướng và hộp che trục\s*:.*màu\s+(.+?);?$/i, m=>`- 导轨及卷轴罩：镀锌钢板静电喷涂，颜色：${zhOf(m[1].charAt(0).toUpperCase()+m[1].slice(1))||m[1]}`],
   [/^-?\s*Motor servo.*?tốc độ mở\s*(.+?)\s*m\/s\.?$/i, m=>`- 伺服电机及变频控制箱，开启速度${m[1].replace(/,/g,'.')}米/秒`],
   [/^-?\s*Cảm biến hồng ngoại an toàn.*$/i, ()=>`- 红外线安全防撞感应器、开关按钮`],
+  [/^-?\s*Kích thước tính giá là kích thước thông thu[ỷỹ]\s*cộng thêm\s*(\d+)\s*mm\s*\(\s*chiều rộng\s*\),?\s*(\d+)\s*mm\s*\(\s*chiều cao\s*\)\.?$/i, m=>`- 计价尺寸为净空尺寸宽度加${m[1]}mm、高度加${m[2]}mm。`],
   // Rèm cuốn ngăn cháy (p7)
   [/^-?\s*Màn cuốn rèm vải Silica gồm\s*(\d+)\s*lớp.*?dày\s*([\d.,]+)\s*mm\.?$/i, m=>`- 帘面采用硅质防火布，由${m[1]}层防火材料组成，总厚度${m[2].replace(',','.')}mm。`],
   [/^-?\s*Thanh ray dẫn hướng.*?dày\s*([\d.,]+)\s*mm gấp U kích thước\s*([\d.,]+)\s*mm\s*x\s*([\d.,]+)\s*mm\.?$/i, m=>`- 两侧导轨采用${m[1].replace(',','.')}mm厚钢板折弯成U形，尺寸${m[2]}mm×${m[3]}mm。`],
