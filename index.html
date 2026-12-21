@@ -202,6 +202,10 @@
   .pl-head{text-align:center;margin-bottom:12px}
   .pl-head h4{margin:4px 0;font-size:16px;color:var(--primary)}
   .pl-notes{margin:12px 0 0;padding-left:18px;font-size:13px}
+  .pl-table tr.sub td{background:#F3F5F8;font-weight:700;color:var(--primary)}
+  .pl-name{font-weight:700;color:var(--primary)}
+  .pl-spec{margin:4px 0 0;padding-left:0;list-style:none;color:#3B4A5A}
+  .pl-spec li{margin:2px 0}
   .hist-search{flex:1;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin-right:auto}
   #panelFoot{flex-wrap:wrap}
   .xk-head{display:flex;gap:16px;align-items:center}
@@ -244,12 +248,14 @@
     .prod{grid-template-columns:1fr}
     .thumb{aspect-ratio:16/9}
     .thumb svg{width:auto;height:70%}
-    .topbar nav a:not(#navPriceList){display:none}
+    .topbar nav a:not(#navPriceList):not(#navRollerList){display:none}
     .topbar nav a{padding:6px 8px;font-size:12px}
     .pl-table{font-size:11px}
     .pl-table th,.pl-table td{padding:4px 5px}
     .pl-table th{font-size:10px;width:auto !important}
     .pl-head h4{font-size:14px}
+    .pl-table td.num{white-space:normal;word-break:keep-all}
+    .pl-spec{font-size:10.5px}
     .hero .stats{margin-left:0}
     .card-b{padding:16px}
     .doc{padding:16px;margin:8px}
@@ -280,7 +286,7 @@
     <nav>
       <a href="#" class="on">Báo giá</a>
       <a href="#" id="navPriceList">BẢNG GIÁ CỬA THÉP</a>
-      <a href="#">Sản phẩm</a>
+      <a href="#" id="navRollerList">BẢNG GIÁ RÈM CUỐN</a>
       <a href="#">Cài đặt</a>
     </nav>
   </div>
@@ -1537,6 +1543,129 @@ function showPriceList(){
   $('#panel .modal-in').style.maxWidth = '1000px';
 }
 $('#navPriceList').addEventListener('click', ev => { ev.preventDefault(); showPriceList(); });
+
+/* Bảng giá cửa cuốn, rèm cuốn, vách kính ngăn cháy Hoa Vĩ, áp dụng từ 01/04/2026
+   (theo file "Báo giá cửa cuốn, vách kính_ngăn cháy các loại_T03.2026.pdf" Mia gửi).
+   Mỗi dòng: [tên, đơn vị, giá đối tác, giá niêm yết, (tuỳ chọn) mảng quy cách] */
+const ROLLER_PRICE_LIST = {
+  title: 'BẢNG BÁO GIÁ SẢN PHẨM HOA VĨ',
+  sub: 'Cửa cuốn, rèm cuốn, vách kính ngăn cháy · Áp dụng từ 01/04/2026 · Giá chưa gồm VAT',
+  cols: ['Giá đối tác', 'Giá niêm yết'],
+  date: 'Ninh Bình, ngày 15 tháng 03 năm 2026',
+  groups: [
+    ['I', 'CỬA CUỐN NGĂN CHÁY', [
+      ['CỬA CUỐN NAN THÉP NGĂN CHÁY EI60','m²',5500000,6000000,[
+        'Nan cửa được làm bằng 2 mặt thép lăn ép định hình dạng hộp chiều dày 45 mm, cao 160 mm, thanh nan cửa có các rãnh uốn móc ngàm lồng vào nhau. Mặt chịu lực dùng thép dày 1.2 mm, mặt còn lại dùng thép dày 0.8 mm. Bên trong là lõi chống cháy MgO tỷ trọng 950 kg/m³ kết hợp bông gốm chịu nhiệt cao.',
+        'Ray dẫn hướng: biên dạng hộp chữ U, bằng thép dày 1.5 mm, quy cách 105 x 120 mm. Lõi bông gốm chịu nhiệt cao.',
+        'Hộp kỹ thuật được làm bằng khung thép hộp, bọc bảo vệ bằng tấm MgO ngăn cháy tỷ trọng 950 kg/m³, bên ngoài bọc thép dày 0.8 mm.',
+        'Màu sơn: sơn tĩnh điện theo màu chỉ định.',
+        'Hộp điều khiển và motor chuyên dụng cho cửa chống cháy mã YH800, hãng Anlin, xuất xứ: China.',
+        'Chi phí kiểm định cửa cuốn EI60.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['MÀN RÈM CUỐN NGĂN CHÁY EI60','m²',4000000,4500000,[
+        'Màn cuốn rèm vải Silica gồm 7 lớp vật liệu chống cháy tổng tấm dày 25 mm.',
+        'Thanh ray dẫn hướng hai bên của màn ngăn cháy được cấu tạo từ thép tấm dày 1.2 mm gấp U kích thước 80 mm x 120 mm.',
+        'Trục cuốn bằng thép đường kính bao ngoài 114 mm, dày 2.0 mm.',
+        'Hộp kỹ thuật bảo vệ bằng sắt hộp và bọc kín chất liệu ngăn cháy, tôn dày 0.8 mm.',
+        'Hộp điều khiển và motor chuyên dụng cho cửa chống cháy mã YH500, hãng Anlin, xuất xứ: China.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['CỬA THÉP TREO TRƯỢT TỰ ĐỘNG CHỐNG CHÁY EI60 MỞ 1 CÁNH','bộ',35000000,40000000,[
+        'Cánh cửa làm bằng thép mạ kẽm dày 0.5 mm, lõi bên trong là 2 tấm MgO 5 mm ốp 2 mặt ngoài, giữa là bông khoáng dày 38 mm, tổng dày cánh cửa 50 mm.',
+        'Ray treo dẫn hướng bao gồm: ray treo, bánh xe, dẫn hướng, chặn cửa, nắp che ray bằng thép dày 0.8 mm.',
+        'Hộp điều khiển và motor chuyên dụng cho cửa chống cháy mã DV-120, hãng GMT, xuất xứ: China.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['MÀN RÈM CUỐN NGĂN CHÁY & KHÓI E45','m²',2500000,2700000,[
+        'Màn rèm vải Fiberglass dày 0.6 mm.',
+        'Thanh ray dẫn hướng hai bên cấu tạo từ thép tấm dày 1.2 mm gấp U kích thước 50 mm x 90 mm.',
+        'Thanh đáy thép hộp 30 mm x 60 mm.',
+        'Trục cuốn bằng thép đường kính bao ngoài 114 mm, dày 2.0 mm.',
+        'Hộp kỹ thuật bọc kín chất liệu ngăn cháy và tôn dày 0.8 mm.',
+        'Hộp điều khiển và motor chuyên dụng cho cửa chống cháy.',
+        'Kích thước báo giá là kích thước phủ bì tính theo KTTT ô chờ: rộng cộng 200 mm, cao cộng 400 mm.']],
+      ['MÀN CUỐN NHANH PVC','m²',2700000,3000000,[
+        'Bạt màn bằng nhựa PVC dày 1.0 mm.',
+        'Ray cửa bằng thép sơn tĩnh điện dày 1.2 mm.',
+        'Hộp bao che trục cuốn và motor bằng thép sơn tĩnh điện dày 1.0 mm.',
+        'Vận hành: động cơ motor 0.75 kW, 220V. Tủ điều khiển: hiển thị hoạt động.',
+        'Tốc độ: 0.8 m/s - 1.2 m/s.',
+        'Thiết bị an toàn: cảm ứng hồng ngoại, dừng khẩn cấp.',
+        'Đóng mở bằng nút nhấn, radar.',
+        'Các bộ phận khác theo tiêu chuẩn nhà sản xuất, xuất xứ: China.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['CỬA CUỐN NAN THÉP','m²',1600000,1700000,[
+        'Nan cửa làm bằng thép mạ kẽm bản rộng 12 cm, độ dày 1.2 mm.',
+        'Ray thép mạ kẽm bản 10 cm, loại 1 lớp, dày 1.2 mm.',
+        'Lô trục ống thép kẽm tiêu chuẩn phi 141 dày 2.5 mm.',
+        'Bộ mô tơ 220V hãng YH800 (motor + lắc + hộp ĐK).',
+        'Hộp kỹ thuật gia cố định hình bằng sắt hộp, bên ngoài ốp Alu hoặc thép sơn tĩnh điện màu ghi.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['CỬA CUỐN NAN NHÔM','m²',2200000,2300000,[
+        'Nan cửa làm bằng nhôm bản rộng 60 cm, độ dày 1.0 mm.',
+        'Ray nhôm bản U76 mm, loại 1 lớp, dày 1.2-1.4 mm.',
+        'Lô trục ống thép kẽm tiêu chuẩn phi 114 dày 2.0 mm.',
+        'Bộ mô tơ 220V hãng YH500 (motor + lắc + hộp ĐK).',
+        'Hộp kỹ thuật gia cố định hình bằng sắt hộp, bên ngoài ốp Alu hoặc thép sơn tĩnh điện màu ghi.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['CỬA CUỐN NAN INOX','m²',2400000,2500000,[
+        'Nan cửa làm bằng Inox 304 bản rộng 10 cm, độ dày 1.0 mm.',
+        'Ray thép Inox 304 bản 10 cm, loại 1 lớp, dày 1.2 mm.',
+        'Lô trục ống thép kẽm tiêu chuẩn phi 141 dày 2.5 mm.',
+        'Bộ mô tơ 220V hãng YH800 (motor + lắc + hộp ĐK).',
+        'Hộp kỹ thuật gia cố định hình bằng sắt hộp, bên ngoài ốp Alu hoặc thép sơn tĩnh điện màu ghi.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']],
+      ['CỬA TRƯỢT TỰ ĐỘNG TRẦN CÁCH NHIỆT','m²',3000000,3200000,[
+        'Độ dày PU Panel: 42 mm.',
+        'Thép mạ kẽm 02 lớp với độ dày: 0.4 + 0.4 mm, màu White Gray.',
+        'Chiều cao Panel: 500 mm.',
+        'Thanh ray làm bằng thép mạ kẽm 2 mm.',
+        'Vận hành: Motor hệ Servo System - 220V/1P/50Hz.',
+        'Thiết bị an toàn bảo vệ đứt dây cáp và lò xo.',
+        'Có Airbag cảm biến vật cản.',
+        'Kiểu trượt: trượt thẳng đứng, trượt vuông góc.',
+        'Điều khiển: nút bấm, remote.',
+        'Các bộ phận khác theo tiêu chuẩn nhà sản xuất, xuất xứ: China.',
+        'Diện tích tính giá là diện tích phủ bì tính theo ô chờ chiều rộng cộng 200 mm, chiều cao cộng 600 mm.']]]],
+    ['I.I', 'CHI PHÍ LẮP ĐẶT VÀ KIỂM ĐỊNH PCCC CỬA CUỐN NGĂN CHÁY', [
+      ['Chi phí vận chuyển và lắp đặt cửa cuốn nan thép ngăn cháy (trong bán kính 120 km)','m²',600000,600000],
+      ['Chi phí vận chuyển và lắp đặt màn rèm cuốn ngăn cháy/cửa trượt trần cách nhiệt (trong bán kính 120 km)','m²',500000,500000],
+      ['Chi phí vận chuyển và lắp đặt màn rèm cuốn ngăn khói E45/nan thép/nhôm/inox/PVC (trong bán kính 120 km)','m²',300000,300000],
+      ['Chi phí HS kiểm định PCCC (tính theo một hồ sơ)','hs',2500000,3000000]], true],
+    ['II', 'VÁCH KÍNH THÉP NGĂN CHÁY', [
+      ['Vách kính cố định chống cháy EI45, kính chống cháy 2 lớp dày 18 mm','m²',4000000,4500000],
+      ['Vách kính cố định chống cháy EI60, kính chống cháy 2 lớp dày 27 mm','m²',4500000,5000000],
+      ['Cửa kính/Vách kính kết hợp cửa chống cháy EI60, kính chống cháy 2 lớp dày 25 mm','m²',5500000,6000000],
+      ['Bản lề sàn + khóa + tay nắm H1000 dùng cho cửa kính (01 bộ/cánh), hãng Kinlong, xuất xứ China','bộ',2300000,2600000]]],
+    ['II.I', 'CHI PHÍ LẮP ĐẶT VÀ KIỂM ĐỊNH PCCC VÁCH KÍNH THÉP NGĂN CHÁY', [
+      ['Chi phí vận chuyển, hoàn thiện lắp đặt và chèn vữa xi cát vào khung (trong bán kính 120 km)','m²',500000,500000],
+      ['Chi phí HS kiểm định PCCC (tính theo một hồ sơ)','hs',2500000,3000000]], true]
+  ],
+  notes: [
+    'Báo giá trên được áp dụng từ ngày 01/04/2026 cho đến khi có thông báo thay thế.',
+    'DT tính giá cửa cuốn tính theo KTPB, đối với cửa có DT nhỏ hơn 10 m² tính giá theo 10 m².',
+    'Nếu DT cửa cuốn tính theo KTTT thì đơn giá sẽ phải tăng thêm 15% trên giá KTPB như trên.',
+    'Giá trên chưa bao gồm VAT. Sản phẩm được bảo hành 12 tháng.',
+    'Đơn đặt hàng sản xuất phải theo quy chuẩn và các thông số kỹ thuật của công ty đưa ra.'
+  ]
+};
+function showRollerPriceList(){
+  const e = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const L = ROLLER_PRICE_LIST;
+  const rows = L.groups.map(([no, name, items, isSub]) =>
+    `<tr class="${isSub ? 'sub' : 'grp'}"><td class="c">${no}</td><td colspan="4">${e(name)}</td></tr>` +
+    items.map((r, i) => `<tr><td class="c">${i+1}</td><td>${r[4]
+        ? `<div class="pl-name">${e(r[0])}</div><ul class="pl-spec">${r[4].map(x => `<li>- ${e(x)}</li>`).join('')}</ul>`
+        : e(r[0])}</td><td class="c">${e(r[1])}</td><td class="num">${fmt(r[2])}</td><td class="num">${fmt(r[3])}</td></tr>`).join('')
+  ).join('');
+  openPanel('Bảng giá rèm cuốn', `
+    <div class="pl-head"><div class="muted">${e(L.sub)}</div><h4>${e(L.title)}</h4></div>
+    <div class="pl-wrap"><table class="pl-table">
+      <thead><tr><th style="width:44px">STT</th><th>Nội dung</th><th style="width:60px">ĐV</th><th style="width:120px">${e(L.cols[0])}</th><th style="width:120px">${e(L.cols[1])}</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <ul class="pl-notes">${L.notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
+    <p class="muted" style="text-align:right;margin:8px 0 0">${e(L.date)}</p>`);
+  $('#panel .modal-in').style.maxWidth = '1000px';
+}
+$('#navRollerList').addEventListener('click', ev => { ev.preventDefault(); showRollerPriceList(); });
 
 async function showHistory(){
   const useCloud = cloudOn();
