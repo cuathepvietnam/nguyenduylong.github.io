@@ -295,7 +295,7 @@
 <script>
 /* LOCK_HASH: mã PBKDF2-SHA256 của mật khẩu (không phải mật khẩu). Để trống = app không khoá.
    Tạo mã mới: bấm "Cài đặt" trên thanh menu → "Tạo mã mật khẩu", rồi dán mã vào đây. */
-const LOCK_HASH = '';
+const LOCK_HASH = 'ffdf9f63138902507bc2f8784334b28b7e2c977d5323ac68aea14df2ad3e0697';
 const LOCK_SALT = 'LONG-bao-gia-khoa-v1', LOCK_ITER = 200000, LOCK_KEY = 'long.lock';
 (function(){
   let ok = false; try{ ok = localStorage.getItem(LOCK_KEY) === LOCK_HASH; }catch(_){}
