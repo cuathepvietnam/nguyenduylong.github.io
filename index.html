@@ -188,6 +188,10 @@
   .hist-main .muted{margin:2px 0 0}
   .hist-act{display:flex;gap:6px;flex-shrink:0}
   .hist-act .btn{padding:6px 12px;font-size:13px}
+  .hist-tabs{display:flex;gap:6px;margin:4px 0 8px;border-bottom:1px solid var(--line)}
+  .hist-tab{border:0;background:none;padding:8px 14px;font:inherit;font-weight:600;font-size:13px;color:#5B6B7C;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;text-transform:uppercase}
+  .hist-tab.on{color:#1E3A5F;border-bottom-color:#D9480F}
+  .hist-tab .n{display:inline-block;min-width:20px;margin-left:6px;padding:1px 6px;border-radius:10px;background:#E9EDF2;font-size:12px;text-align:center}
   .hist-search{flex:1;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin-right:auto}
   #panelFoot{flex-wrap:wrap}
   .xk-head{display:flex;gap:16px;align-items:center}
@@ -1459,7 +1463,7 @@ function closePanel(){ $('#panel').classList.remove('open'); document.body.style
 
 async function showHistory(){
   const useCloud = cloudOn();
-  openPanel('Lịch sử báo giá', `<p class="muted">${useCloud ? 'Đang tải từ Google Sheets…' : 'Đang hiển thị báo giá lưu trên máy này. Muốn dùng chung giữa máy tính và điện thoại, hãy vào ⚙ Cài đặt đồng bộ.'}</p><div id="histList"></div>`,
+  openPanel('Lịch sử báo giá', `<p class="muted">${useCloud ? 'Đang tải từ Google Sheets…' : 'Đang hiển thị báo giá lưu trên máy này. Muốn dùng chung giữa máy tính và điện thoại, hãy vào ⚙ Cài đặt đồng bộ.'}</p><div class="hist-tabs" id="histTabs"></div><div id="histList"></div>`,
     `<input id="histSearch" placeholder="Tìm số BG, khách hàng, công trình…" class="hist-search">`);
   let list;
   if(useCloud){
@@ -1471,18 +1475,26 @@ async function showHistory(){
   $('#histSearch').oninput = e => renderHist(e.target.value);
 }
 let useCloudFail = false;
+/* Tab "Đã đặt hàng": báo giá có mã công trình dạng KL026L.xxxx */
+const isOrdered = r => /^\s*KL026L\.\S/i.test(String(r.code||''));
+state.histTab = 'quote';
 function renderHist(q){
   q = q.trim().toLowerCase();
   const loc = new Map(localList().map(r=>[r.id, r]));
   (state.histList||[]).forEach(r=>{ if(!r.code){ const l = loc.get(r.id); r.code = (l && (l.code || (l.data && l.data.fields && l.data.fields.tCode))) || ''; } });
-  const list = (state.histList||[]).filter(r=>!q || [r.code,r.no,r.customer,r.project].join(' ').toLowerCase().includes(q))
+  const all = state.histList||[], nOrd = all.filter(isOrdered).length;
+  const tabs = [['quote','Báo giá', all.length-nOrd], ['ordered','Đã đặt hàng', nOrd]];
+  $('#histTabs').innerHTML = tabs.map(([k,t,n])=>`<button type="button" class="hist-tab${state.histTab===k?' on':''}" data-htab="${k}">${t}<span class="n">${n}</span></button>`).join('');
+  document.querySelectorAll('#histTabs .hist-tab').forEach(b=>b.onclick = ()=>{ state.histTab = b.dataset.htab; renderHist($('#histSearch').value); });
+  const list = all.filter(r=>isOrdered(r) === (state.histTab==='ordered'))
+    .filter(r=>!q || [r.code,r.no,r.customer,r.project].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>String(b.savedAt||b.updated||'').localeCompare(String(a.savedAt||a.updated||'')));
   $('#histList').innerHTML = list.length ? list.map(r=>`
     <div class="hist-row" data-id="${esc(r.id)}">
       <div class="hist-main"><b>${esc(quoteTitle(r))}</b>
         <div class="muted">${esc(r.no||'')}${r.no?' · ':''}${esc(r.project||'')}${r.project?' · ':''}${fmt(+r.total||0)} · lưu ${r.savedAt||r.updated ? new Date(r.savedAt||r.updated).toLocaleString('vi-VN') : ''}</div></div>
       <div class="hist-act"><button class="btn btn-primary" data-pact="open">Mở</button><button class="btn btn-ghost" data-pact="del">Xoá</button></div>
-    </div>`).join('') : '<p class="muted">Chưa có báo giá nào được lưu.</p>';
+    </div>`).join('') : `<p class="muted">${q ? 'Không tìm thấy báo giá phù hợp.' : state.histTab==='ordered' ? 'Chưa có đơn nào đặt hàng (mã công trình dạng KL026L.xxxx).' : 'Chưa có báo giá nào được lưu.'}</p>`;
 }
 async function histAction(act, id){
   if(act==='open'){
