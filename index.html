@@ -192,6 +192,16 @@
   .hist-tab{border:0;background:none;padding:8px 14px;font:inherit;font-weight:600;font-size:13px;color:#5B6B7C;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;text-transform:uppercase}
   .hist-tab.on{color:#1E3A5F;border-bottom-color:#D9480F}
   .hist-tab .n{display:inline-block;min-width:20px;margin-left:6px;padding:1px 6px;border-radius:10px;background:#E9EDF2;font-size:12px;text-align:center}
+  .pl-wrap{overflow-x:auto}
+  .pl-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+  .pl-table th,.pl-table td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  .pl-table th{background:var(--primary);color:#fff;font-weight:600;text-transform:uppercase;font-size:12px}
+  .pl-table td.c{text-align:center}
+  .pl-table td.num{text-align:right;white-space:nowrap}
+  .pl-table tr.grp td{background:#E8EDF3;font-weight:700;color:var(--primary)}
+  .pl-head{text-align:center;margin-bottom:12px}
+  .pl-head h4{margin:4px 0;font-size:16px;color:var(--primary)}
+  .pl-notes{margin:12px 0 0;padding-left:18px;font-size:13px}
   .hist-search{flex:1;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin-right:auto}
   #panelFoot{flex-wrap:wrap}
   .xk-head{display:flex;gap:16px;align-items:center}
@@ -234,7 +244,12 @@
     .prod{grid-template-columns:1fr}
     .thumb{aspect-ratio:16/9}
     .thumb svg{width:auto;height:70%}
-    .topbar nav{display:none}
+    .topbar nav a:not(#navPriceList){display:none}
+    .topbar nav a{padding:6px 8px;font-size:12px}
+    .pl-table{font-size:11px}
+    .pl-table th,.pl-table td{padding:4px 5px}
+    .pl-table th{font-size:10px;width:auto !important}
+    .pl-head h4{font-size:14px}
     .hero .stats{margin-left:0}
     .card-b{padding:16px}
     .doc{padding:16px;margin:8px}
@@ -264,7 +279,7 @@
     <div class="logo"><div class="logo-mark">L</div><div>LONG<small>Quản lý báo giá dự án</small></div></div>
     <nav>
       <a href="#" class="on">Báo giá</a>
-      <a href="#">Khách hàng</a>
+      <a href="#" id="navPriceList">BẢNG GIÁ CỬA THÉP</a>
       <a href="#">Sản phẩm</a>
       <a href="#">Cài đặt</a>
     </nav>
@@ -1456,10 +1471,72 @@ function openRecord(rec){
 
 /* Hộp thoại phụ (Lịch sử / Cài đặt) */
 function openPanel(title, html, foot=''){
+  $('#panel .modal-in').style.maxWidth = '760px';
   $('#panelTitle').textContent = title; $('#panelBody').innerHTML = html; $('#panelFoot').innerHTML = foot + '<button class="btn btn-secondary" data-pact="close">Đóng</button>';
   $('#panel').classList.add('open'); document.body.style.overflow = 'hidden';
 }
 function closePanel(){ $('#panel').classList.remove('open'); document.body.style.overflow = ''; }
+
+/* Bảng giá cửa thép chống cháy Hoa Vĩ, áp dụng từ 01/07/2024 (theo file "HV_BG cửa thép CC_01.07.2024.pdf" Mia gửi).
+   Mỗi dòng: [nội dung, đơn vị, giá đối tác, giá công trình] */
+const PRICE_LIST = {
+  title: 'BẢNG BÁO GIÁ CỬA THÉP CHỐNG CHÁY ĐẶT SẢN XUẤT',
+  date: 'Hà Nam, ngày 25 tháng 06 năm 2024',
+  groups: [
+    ['CỬA THÉP CHỐNG CHÁY CÁNH DÀY 50 MM', [
+      ['Cửa thép chống cháy EI60/45, thép dày 0.8/1.2 lõi trong là tấm Magie Oxide Board (MGO)','m²',1600000,1700000],
+      ['Cửa thép chống cháy EI90, thép dày 1.0/1.4 lõi trong là tấm Magie Oxide Board (MGO)','m²',1700000,1800000],
+      ['Cửa thép chống cháy EI60 mở 2 chiều, thép dày 0.8/1.2 lõi trong là tấm Magie Oxide Board (MGO)','m²',2000000,2200000],
+      ['Cửa thép an toàn sơn 1 màu, thép dày 0.8/1.2 lõi trong là tấm Honeycomb paper','m²',1400000,1500000]]],
+    ['PHỤ KIỆN ĐI KÈM CỬA THÉP CC', [
+      ['Tay co thủy lực RK1600 - 65 kg, hãng Jsaian, xuất xứ China','Cái',300000,400000],
+      ['Tay co thủy lực RK1800 - 85 kg, hãng Jsaian, xuất xứ China','Cái',400000,500000],
+      ['Tay co thủy lực RK1700 - 110 kg, hãng Jsaian, xuất xứ China','Cái',500000,600000],
+      ['Khóa tay cong RK6072N, hãng Jsaian, xuất xứ China','Bộ',500000,600000],
+      ['Bản lề âm sàn không điểm dừng FRD1200, hãng Jsaian, xuất xứ China','Bộ',1800000,2000000],
+      ['Bộ tay nắm inox chữ H 9035 và khóa sàn KS01, hãng Jsaian, xuất xứ China','Bộ',600000,800000],
+      ['Thanh đẩy panic đơn - RK500SS Inox, hãng Jsaian, xuất xứ China','Bộ',1000000,1200000],
+      ['Thanh đẩy panic đôi - RK510SS Inox, hãng Jsaian, xuất xứ China','Bộ',1200000,1500000],
+      ['Thanh đẩy panic đơn - RK500SF Thép, hãng Jsaian, xuất xứ China','Bộ',700000,900000],
+      ['Thanh đẩy panic đôi - RK510SF Thép, hãng Jsaian, xuất xứ China','Bộ',900000,1100000],
+      ['Khóa liên kết thanh đẩy - 85058PED, hãng Jsaian, xuất xứ China','Cái',350000,400000],
+      ['Chốt âm cho cánh phụ DB01-6, hãng Jsaian, xuất xứ China','Cái',80000,100000],
+      ['Bản lề - B505030, hãng Jsaian, xuất xứ China','Cái',40000,50000],
+      ['Phí gia công ô kính và kính CC dày 30 mm (0.12 m² < DT < 0.36 m²) hãng Gangtai, xuất xứ China','Ô',1000000,1200000],
+      ['Phí gia công ô kính và kính dán thường 8.38 (0.12 m² < DT < 0.48 m²)','Ô',500000,700000],
+      ['Chi phí nâng sơn một màu thành sơn vân gỗ','m²',150000,200000],
+      ['Chi phí gia cố sắt hộp 40*40 lắp dựng trên vách panel','m²',100000,100000],
+      ['Chi phí gia cố U thép lắp dựng trên vách panel','m²',100000,100000]]],
+    ['CHI PHÍ LẮP ĐẶT VÀ KIỂM ĐỊNH PCCC CỬA THÉP CC', [
+      ['Chi phí vận chuyển, hoàn thiện lắp đặt và chèn vữa xi cát vào khung (trong bán kính 120 km của Hà Nội)','m²',500000,500000],
+      ['Chi phí đốt mẫu và cấp giấy kiểm định PCCC dưới 10 bộ cửa','Bộ HS',2500000,3000000],
+      ['Chi phí đốt mẫu và cấp giấy kiểm định PCCC từ 10 đến 50 bộ cửa','Bộ cửa',350000,400000],
+      ['Chi phí đốt mẫu và cấp giấy kiểm định PCCC trên 50 bộ cửa','Bộ cửa',250000,300000]]]
+  ],
+  notes: [
+    'Báo giá trên được áp dụng từ ngày 01/07/2024 cho đến khi có thông báo thay thế.',
+    'DT tính giá đối với cửa có DT nhỏ hơn 1.6 m² tính giá theo 1.6 m².',
+    'Giá trên chưa bao gồm VAT. Sản phẩm được bảo hành 12 tháng.',
+    'Đơn đặt hàng sản xuất phải theo quy chuẩn và các thông số kỹ thuật của công ty đưa ra.'
+  ]
+};
+function showPriceList(){
+  const e = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const roman = ['I','II','III','IV','V'];
+  const rows = PRICE_LIST.groups.map(([name, items], gi) =>
+    `<tr class="grp"><td class="c">${roman[gi]}</td><td colspan="4">${e(name)}</td></tr>` +
+    items.map((r, i) => `<tr><td class="c">${i+1}</td><td>${e(r[0])}</td><td class="c">${e(r[1])}</td><td class="num">${fmt(r[2])}</td><td class="num">${fmt(r[3])}</td></tr>`).join('')
+  ).join('');
+  openPanel('Bảng giá cửa thép', `
+    <div class="pl-head"><div class="muted">Áp dụng từ 01/07/2024 · Giá chưa gồm VAT</div><h4>${e(PRICE_LIST.title)}</h4></div>
+    <div class="pl-wrap"><table class="pl-table">
+      <thead><tr><th style="width:44px">STT</th><th>Nội dung</th><th style="width:70px">ĐV</th><th style="width:120px">Đối tác</th><th style="width:120px">Công trình</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <ul class="pl-notes">${PRICE_LIST.notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
+    <p class="muted" style="text-align:right;margin:8px 0 0">${e(PRICE_LIST.date)}</p>`);
+  $('#panel .modal-in').style.maxWidth = '1000px';
+}
+$('#navPriceList').addEventListener('click', ev => { ev.preventDefault(); showPriceList(); });
 
 async function showHistory(){
   const useCloud = cloudOn();
