@@ -277,8 +277,96 @@
   }
 </style>
 <style id="pageStyle">@page{size:A4 landscape;margin:10mm}</style>
+<!-- Khoá app bằng mật khẩu. Chỉ là lớp che phía trình duyệt: mã nguồn của trang vẫn đọc được trên GitHub. -->
+<style>
+  #lockScreen{display:none;position:fixed;inset:0;z-index:1000;background:var(--primary);align-items:center;justify-content:center;padding:16px}
+  html.locked #lockScreen,html.lockopen #lockScreen{display:flex}
+  html.locked body > *:not(#lockScreen){display:none !important}
+  .lk-box{background:#fff;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:100%;max-width:380px;padding:24px}
+  .lk-box h2{margin:0 0 4px;font-size:18px;color:var(--primary)}
+  .lk-box p{margin:0 0 12px;color:var(--muted);font-size:13px}
+  .lk-box input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;font-size:16px}
+  .lk-box button{width:100%;padding:10px 12px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;margin-bottom:8px}
+  .lk-box button.lk-2{background:var(--primary-50);color:var(--primary)}
+  .lk-msg{min-height:20px;font-size:13px;color:var(--accent);margin-bottom:8px}
+  .lk-code{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:10px;user-select:all}
+  .lk-sec[hidden]{display:none}
+</style>
+<script>
+/* LOCK_HASH: mã PBKDF2-SHA256 của mật khẩu (không phải mật khẩu). Để trống = app không khoá.
+   Tạo mã mới: bấm "Cài đặt" trên thanh menu → "Tạo mã mật khẩu", rồi dán mã vào đây. */
+const LOCK_HASH = '';
+const LOCK_SALT = 'LONG-bao-gia-khoa-v1', LOCK_ITER = 200000, LOCK_KEY = 'long.lock';
+(function(){
+  let ok = false; try{ ok = localStorage.getItem(LOCK_KEY) === LOCK_HASH; }catch(_){}
+  if(LOCK_HASH && !ok) document.documentElement.classList.add('locked');
+})();
+async function lockHash(pw){
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:enc.encode(LOCK_SALT), iterations:LOCK_ITER}, base, 256);
+  return Array.from(new Uint8Array(bits), b=>b.toString(16).padStart(2,'0')).join('');
+}
+</script>
 </head>
 <body>
+<div id="lockScreen">
+  <div class="lk-box">
+    <div class="lk-sec" id="lkLogin">
+      <h2>🔒 LONG · Quản lý báo giá</h2>
+      <p>Nhập mật khẩu để mở app. Máy này sẽ nhớ đăng nhập cho lần sau.</p>
+      <form id="lkLoginForm" autocomplete="on">
+        <input type="text" name="username" value="long" autocomplete="username" hidden>
+        <input type="password" id="lkPw" placeholder="Mật khẩu" autocomplete="current-password">
+        <div class="lk-msg" id="lkMsg"></div>
+        <button type="submit">Mở app</button>
+      </form>
+    </div>
+    <div class="lk-sec" id="lkSetup" hidden>
+      <h2>Mật khẩu của app</h2>
+      <p id="lkState"></p>
+      <button type="button" class="lk-2" id="lkLogout">Khoá máy này (đăng xuất)</button>
+      <p style="margin-top:12px"><b>Tạo mã mật khẩu mới.</b> Mật khẩu không được lưu ở đâu cả. App chỉ tạo ra một mã, bạn gửi mã đó để cài vào app.</p>
+      <input type="password" id="lkNew1" placeholder="Mật khẩu mới (nên từ 10 ký tự)" autocomplete="new-password">
+      <input type="password" id="lkNew2" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password">
+      <div class="lk-msg" id="lkMsg2"></div>
+      <button type="button" id="lkMake">Tạo mã mật khẩu</button>
+      <div class="lk-code" id="lkCode" hidden></div>
+      <button type="button" class="lk-2" id="lkClose">Đóng</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const $l = id => document.getElementById(id), root = document.documentElement;
+  const show = setup => { $l('lkLogin').hidden = setup; $l('lkSetup').hidden = !setup; };
+  show(false);
+  if(root.classList.contains('locked')) setTimeout(()=>$l('lkPw').focus(), 50);
+  $l('lkLoginForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); const pw = $l('lkPw').value; if(!pw) return;
+    $l('lkMsg').textContent = 'Đang kiểm tra…';
+    try{
+      if(await lockHash(pw) === LOCK_HASH){ try{ localStorage.setItem(LOCK_KEY, LOCK_HASH); }catch(_){} $l('lkPw').value=''; $l('lkMsg').textContent=''; root.classList.remove('locked'); }
+      else { $l('lkMsg').textContent = 'Sai mật khẩu.'; $l('lkPw').select(); }
+    }catch(err){ $l('lkMsg').textContent = 'Trình duyệt không hỗ trợ (cần mở bằng https).'; }
+  });
+  window.openLockSettings = () => {
+    $l('lkState').textContent = LOCK_HASH ? 'App đang khoá bằng mật khẩu. Máy này đã đăng nhập.' : 'App chưa đặt mật khẩu nên ai có đường link cũng mở được.';
+    $l('lkLogout').hidden = !LOCK_HASH; $l('lkCode').hidden = true; $l('lkMsg2').textContent = '';
+    show(true); root.classList.add('lockopen');
+  };
+  $l('lkClose').onclick = () => { root.classList.remove('lockopen'); $l('lkNew1').value = $l('lkNew2').value = ''; };
+  $l('lkLogout').onclick = () => { try{ localStorage.removeItem(LOCK_KEY); }catch(_){} root.classList.remove('lockopen'); root.classList.add('locked'); show(false); $l('lkPw').focus(); };
+  $l('lkMake').onclick = async () => {
+    const a = $l('lkNew1').value, b = $l('lkNew2').value, m = $l('lkMsg2');
+    if(a.length < 6){ m.textContent = 'Mật khẩu quá ngắn (ít nhất 6 ký tự, nên từ 10).'; return; }
+    if(a !== b){ m.textContent = 'Hai lần nhập không giống nhau.'; return; }
+    m.textContent = 'Đang tạo…';
+    try{ const h = await lockHash(a); $l('lkCode').textContent = h; $l('lkCode').hidden = false; m.textContent = 'Mã của bạn ở dưới. Sao chép mã này gửi cho Claude (đừng gửi mật khẩu).'; }
+    catch(err){ m.textContent = 'Trình duyệt không hỗ trợ (cần mở bằng https).'; }
+  };
+})();
+</script>
 
 <header class="topbar">
   <div class="in">
@@ -287,7 +375,7 @@
       <a href="#" class="on">Báo giá</a>
       <a href="#" id="navPriceList">BẢNG GIÁ CỬA THÉP</a>
       <a href="#" id="navRollerList">BẢNG GIÁ RÈM CUỐN</a>
-      <a href="#">Cài đặt</a>
+      <a href="#" id="navLock" onclick="event.preventDefault();openLockSettings()">Cài đặt</a>
     </nav>
   </div>
 </header>
