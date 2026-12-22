@@ -1878,6 +1878,21 @@ async function openFile(file){
 /* ---- Phiếu đề nghị xuất kho (theo mẫu XK) ---- */
 const XK_SKIP = a => a.auto==='area' || a.auto==='width' || a.auto==='m2' || /bản lề|chốt âm|doorsill|lắp đặt|chèn vật liệu/i.test(a.name);
 const XK_EXTRA = [{name:'Nở sắt', per:10, unit:'Bộ'}, {name:'Silicon', per:3, unit:'Bộ'}];   // SL = tổng số cửa × hệ số
+/* Mã vật tư phụ kiện theo "mã vật tư Jsaian.xlsx" (Mia gửi 22/12). Chỉ in ở phần phụ kiện của phiếu xuất kho, không dùng cho báo giá, hợp đồng, THVT…
+   Phụ kiện không có trong danh mục (kính dán an toàn, phụ kiện Kinlong, dòng tự nhập) để trống. */
+const VT_CODES = {
+  'Khoá phân thể RK6072N, Jsaian':'JS094',
+  'Tay co thuỷ lực RK1800, Jsaian':'JS146',
+  'Thanh đẩy Panic đơn RK500SF, Jsaian':'JS150',
+  'Thanh đẩy Panic đôi RK510SF, Jsaian':'JS152',
+  'Khóa liên kết thanh đẩy 85058PED, hãng Jsaian':'JS089',
+  'Nở sắt':'JS265',     // nở thép M10x80, cùng mã với file Lắp đặt mẫu
+  'Silicon':'JS388',    // keo S500 trong, cùng mã với file Lắp đặt mẫu
+};
+/* Kính chống cháy dày 30mm: mỗi kích thước một mã (cạnh nhỏ x cạnh lớn, mm) */
+const VT_GLASS30 = {'150x300':'JS528', '150x600':'K2-30(150x600x30)', '195x695':'JS288', '200x600':'JS296', '200x700':'JS707', '300x300':'JS074 / JS720',
+  '300x400':'JS409', '400x600':'JS701', '1070x2300':'JS825', '1374x2374':'JS681', '1674x1674':'JS682'};
+const vtCode = (name, w, h) => name==='Kính chống cháy dày 30mm' ? (VT_GLASS30[[+w||0, +h||0].sort((x,y)=>x-y).join('x')] || '') : (VT_CODES[name] || '');
 const noBrand = s => String(s).replace(/,?\s*(hãng\s+)?Jsaian\b/gi,'').replace(/\s{2,}/g,' ').trim();
 const leavesOf = name => /2 cánh|cánh lệch/i.test(name) ? 2 : /1 cánh/i.test(name) ? 1 : 0;
 const coreOf = spec => { const m = String(spec||'').match(/Vật liệu bên trong cánh\s*:\s*(.+)/i); return m ? m[1].trim() : ''; };
@@ -1890,10 +1905,10 @@ function xkData(){
   const acc = new Map();
   state.items.forEach(it=>it.acc.forEach(a=>{ if(XK_SKIP(a)) return;
     const name = noBrand(a.name), w = a.gw&&a.gh ? a.gw : '', h = a.gw&&a.gh ? a.gh : '', key = [name,a.unit,w,h].join('|');
-    const cur = acc.get(key) || {name, w, h, unit:cap(a.unit), qty:0, order:ACCESSORIES.findIndex(x=>x.name===a.name)};
+    const cur = acc.get(key) || {name, w, h, vt:vtCode(a.name, w, h), unit:cap(a.unit), qty:0, order:ACCESSORIES.findIndex(x=>x.name===a.name)};
     cur.qty += a.per*it.qty; acc.set(key, cur); }));
   const accs = [...acc.values()].sort((x,y)=>(x.order<0?99:x.order)-(y.order<0?99:y.order))
-    .concat(XK_EXTRA.map(x=>({name:x.name, unit:x.unit, qty:totalDoors*x.per})));
+    .concat(XK_EXTRA.map(x=>({name:x.name, vt:vtCode(x.name), unit:x.unit, qty:totalDoors*x.per})));
   return {co:{name:val('#bName'), addr:val('#bAddr'), phone:val('#bPhone'), web:val('#bWeb'), logo:getLogo()},
     customer:val('#cName'), contract:val('#tContract'), code:val('#tCode'), project:val('#cProject'), place:val('#cPlace'),
     receiver:val('#xReceiver'), no:val('#xNo') || pxkOf(val('#tCode')), date:dmy(val('#cDate')), ship:dmy(val('#xShip')), content:val('#xContent'), note:val('#xNote'), order:val('#xOrder'),
@@ -1910,7 +1925,7 @@ function buildXk(){
   const t = xkData(), e = esc, nn = x => x===''||x==null ? '' : (+x).toLocaleString('vi-VN',{maximumFractionDigits:2});
   let n = 0, body = '';
   t.doors.forEach(d=>{ body += `<tr><td class="c">${++n}</td><td>${e(t.order)}</td><td>${e(d.name)}</td><td class="c">${e(d.code)}</td><td></td><td class="r">${d.w}</td><td class="r">${d.h}</td><td></td><td class="c">${d.sill}</td><td class="c">${nn(d.leaves)}</td><td class="c">${nn(d.frames)}</td><td class="c">${nn(d.sets)}</td><td></td><td class="c">Bộ</td><td></td><td></td><td></td></tr>`; });
-  t.accs.forEach(a=>{ body += `<tr><td class="c">${++n}</td><td></td><td>${e(a.name)}</td><td></td><td></td><td class="r">${a.w||''}</td><td class="r">${a.h||''}</td><td></td><td></td><td></td><td></td><td class="c">${nn(a.qty)}</td><td></td><td class="c">${e(a.unit)}</td><td></td><td></td><td></td></tr>`; });
+  t.accs.forEach(a=>{ body += `<tr><td class="c">${++n}</td><td></td><td>${e(a.name)}</td><td></td><td></td><td class="r">${a.w||''}</td><td class="r">${a.h||''}</td><td></td><td></td><td></td><td></td><td class="c">${nn(a.qty)}</td><td></td><td class="c">${e(a.unit)}</td><td class="c">${e(a.vt)}</td><td></td><td></td></tr>`; });
   body += `<tr class="xk-tot"><td></td><td></td><td class="c b">TỔNG CỘNG</td>${'<td></td>'.repeat(6)}<td class="c b">${nn(t.tot.leaves)}</td><td class="c b">${nn(t.tot.frames)}</td><td class="c b">${nn(t.tot.sets)}</td><td></td>${'<td></td>'.repeat(4)}</tr>`;
   $('#doc').innerHTML = `
     <div class="xk-head">${t.co.logo?`<img src="${t.co.logo}" alt="Logo">`:'<div></div>'}
@@ -1965,7 +1980,7 @@ async function exportXk(){
     cell('I',d.sill); cell('J',d.leaves); cell('K',d.frames); cell('L',d.sets); cell('N','Bộ',{size:10}); });
   const lastDoor = r;
   t.accs.forEach(a=>{ r++; ws.getRow(r).height = 27;
-    cell('A',++n,{size:12}); cell('C',a.name,{},TXT); if(a.w) cell('F',a.w); if(a.h) cell('G',a.h); cell('L',Math.round(a.qty*100)/100); cell('N',a.unit,{size:10}); });
+    cell('A',++n,{size:12}); cell('C',a.name,{},TXT); if(a.w) cell('F',a.w); if(a.h) cell('G',a.h); cell('L',Math.round(a.qty*100)/100); cell('N',a.unit,{size:10}); cell('O',a.vt); });
   r++; ws.getRow(r).height = 31.5; const tr = r;
   cell('C','TỔNG CỘNG',{bold:true,size:12});
   [['J',t.tot.leaves],['K',t.tot.frames],['L',t.tot.sets],['M',0]].forEach(([c,v])=>{ const x = ws.getCell(c+r); x.value = lastDoor>=first ? {formula:`SUBTOTAL(9,${c}${first}:${c}${lastDoor})`, result:v} : 0; x.font = F({bold:true}); x.alignment = CEN; x.numFmt = '#,##0;-#,##0;""'; });
