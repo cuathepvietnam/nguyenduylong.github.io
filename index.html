@@ -212,6 +212,14 @@
   .hs-ttl{text-align:center;font-size:20px;font-weight:700;margin:4px 0 10px}
   .hs-info p{margin:2px 0}
   .hs-info{margin-bottom:10px}
+  .bgb-co p{font-weight:700;font-size:13px;margin:0 0 2px !important;white-space:pre-wrap}
+  .doc .bgb-ttl{color:#002060;font-size:24px;line-height:1.3}
+  .doc table.q.bgb th{background:#E7E6E6;font-size:11px}
+  .doc table.q.bgb tr.bgb-g td{background:#C5E0B4}
+  .doc table.q.bgb tr.bgb-t td{background:#FFFF00}
+  .bgb-n{margin-top:10px;font-size:12.5px}.bgb-n p{margin:2px 0;color:#F00}.bgb-n p:has(.zh){color:#000}
+  .bgb-s{width:45%;margin:16px 0 0 auto;text-align:center;font-weight:700;padding-bottom:90px;break-inside:avoid}
+  @media print{ .doc table.q.bgb th,.doc table.q.bgb td{-webkit-print-color-adjust:exact;print-color-adjust:exact} }
   .hs-date{text-align:right;font-style:italic;margin:8px 0}
   .hs-brk{break-after:page;height:24px}
   .hs-note{color:#555;font-size:12px;font-style:italic;margin-top:12px}
@@ -585,6 +593,7 @@ async function lockHash(pw){
     <button class="btn btn-secondary" id="thvtBtn" title="Tổng hợp vật tư theo báo giá">THVT</button>
     <button class="btn btn-secondary" id="xkBtn" title="Phiếu đề nghị xuất kho">Phiếu XK</button>
     <button class="btn btn-secondary" id="cadBtn" title="Bản vẽ shop drawing cửa: tải PDF hoặc file AutoCAD">AutoCAD</button>
+    <button class="btn btn-secondary" id="bgbBtn" title="Báo giá trọn bộ theo m² (vật tư + nhân công), song ngữ Việt – Trung: xem, tải PDF hoặc Excel">BÁO GIÁ BỘ</button>
     <button class="btn btn-secondary" id="xlsx">Xuất Excel</button>
     <button class="btn btn-primary" id="openPreview" style="margin-left:0">Xem &amp; tải PDF</button>
   </div>
@@ -2846,12 +2855,134 @@ $('#kdBtn').onclick = ()=>{ try{ exportKiemDinh(); }catch(err){ console.error(er
 
 $('#hdBtn').onclick = ()=>{ try{ exportContract(); }catch(err){ console.error(err); toast('Lỗi khi tạo hợp đồng'); } };
 
+/* ==== BÁO GIÁ BỘ (theo mẫu "Mẫu báo giá bộ.xlsx" của Mia): mỗi cửa một dòng, đơn giá trọn bộ/m² = vật tư (VT) + nhân công (NC) ====
+   NC = đơn giá dòng "Lắp đặt…" của hạng mục. VT = phần còn lại (cửa + phụ kiện + chi phí khác chia theo giá trị) / m², làm tròn theo ô kRound.
+   Mẫu vốn song ngữ nên bản này luôn in Việt – Trung, không phụ thuộc ô Song ngữ. */
+const BGB_NC_RE = /lắp đặt|nhân công/i;
+const BGB_CO = {zh:'华伟科技有限责任公司', addr:'Cụm Công nghiệp Kim Bình, phường Phù Vân, tỉnh Ninh Bình', addrZh:'越南宁平省富云坊金平工业区',
+  tel:'02460278601', hot:'0975325265', web:'www.cuathep.vn'};
+const BGB_HEAD = [['STT','序号'],['KÝ HIỆU','编码'],['TÊN SẢN PHẨM','产品名称'],['ĐƠN VỊ','单位'],['RỘNG','宽'],['CAO','高'],['SỐ LƯỢNG (BỘ)','数量'],['KHỐI LƯỢNG (m2)','面积'],
+  ['ĐƠN GIÁ VT','材料单价'],['ĐƠN GIÁ NC','人工单价'],['ĐƠN GIÁ\nNC+VT','综合单价'],['THÀNH TIỀN NC+VT','综合合价 (VND)'],['MARK','品牌']];
+function bgbData(){
+  const q = quoteDataRaw(), step = +$('#kRound').value || 1;
+  const otherSum = q.others.reduce((s,o)=>s+o.amount, 0), base = q.items.reduce((s,it)=>s+it.subtotal, 0), k = base ? 1 + otherSum/base : 1;
+  const rows = q.items.map((it,i)=>{
+    const p = PRODUCTS.find(x=>x.id===state.items[i].product), head = it.spec.split('\n')[0].trim();
+    const name = (/:$/.test(head) ? head.slice(0,-1).trim() : p.name).toUpperCase();
+    const m2 = Math.round(it.wM*it.hM*it.qty*100 + 1e-6)/100;   // làm tròn 2 số sau phẩy như ghi chú trong mẫu
+    const nc = m2 ? it.acc.filter(a=>a.auto==='area' || BGB_NC_RE.test(a.name)).reduce((s,a)=>s + (a.auto==='area' ? a.price : Math.round(a.amount/m2/step)*step), 0) : 0;
+    const vt = m2 ? Math.max(0, Math.round((it.subtotal*k/m2 - nc)/step)*step) : 0;
+    return {code:it.code, name, zh:zhOf(name)||zhOf(p.name), w:it.wM, h:it.hM, qty:it.qty, m2, vt, nc, price:vt+nc, amount:(vt+nc)*m2};
+  });
+  const sub = rows.reduce((s,r)=>s+r.amount, 0), vat = sub*q.vatRate/100;
+  // Ghi chú cửa cuốn: lấy đúng phần cộng thêm app đang dùng (rèm +200/+600, cửa cuốn nhanh +200/+500)
+  const pads = [...new Set(state.items.map(it=>padOf(it).join()).filter(x=>x!=='0,0'))];
+  const roll = (pads.length ? pads : ['200,600']).flatMap(x=>{ const [w,h] = x.split(','), fast = x==='200,500';
+    return [[`*所有${fast?'快速':''}卷帘门计算面积按实际安装面积计算(即门洞尺寸宽度加${w}mm,高度加${h}mm)`,1],
+            [`* Diện tích của tất cả cửa cuốn ${fast?'nhanh ':''}được tính dựa trên diện tích lắp đặt (chiều rộng + ${w}mm, chiều cao + ${h}mm)`,0]]; });
+  const notes = [
+    ['*单价包括所有配件、辅助材料、运输和完整安装，并提供防火检验证书',1],
+    ['* Đơn giá đã bao gồm toàn bộ phụ kiện, vật tư phụ trợ, vận chuyển và lắp đặt hoàn thiện, cung cấp giấy kiểm định chống cháy.',0],
+    ...roll,
+    ['*以上数量为临时预估，付款数量以实际订单为准',1],
+    ['* Khối lượng trên là tạm tính, khối lượng thanh toán theo thực tế đặt hàng',0],
+    ['*付款条件：确定订单后预付订单金额的30%，货物运到工地时支付50%，安装完成后支付剩余20%',1],
+    ['* Điều kiện thanh toán: tạm ứng 30% giá trị đơn hàng sau khi chốt đơn hàng, thanh toán 50% khi hàng giao đến chân công trình, thanh toán 20% còn lại sau khi hoàn thiện lắp đặt',0],
+    ['* 从收到订单生产定金之日起生产周期为25天',1],
+    ['* Tiến độ sản xuất cửa 25 ngày kể từ thời điểm nhận đặt cọc sản xuất đơn hàng.',0],
+    ['* 报价单自提交之日起30天内有效',1],
+    ['* Báo giá có hiệu lực trong vòng 30 ngày kể từ ngày gửi báo giá',0]];
+  const hv = /hoa vĩ/i.test(q.co.name), stdAddr = hv && q.co.addr===$('#bAddr').defaultValue;
+  const co = [[q.co.name,0], ...(hv?[[BGB_CO.zh,1]]:[]), ['Add: '+(stdAddr?BGB_CO.addr:q.co.addr),0], ...(stdAddr?[[BGB_CO.addrZh,1]]:[]), ['MST: '+q.co.tax,0],
+    ...(hv ? [[`ĐT: ${BGB_CO.tel}                   Hotline: ${BGB_CO.hot}`,0], ['Web: '+BGB_CO.web,0]] : [[val('#bPhone'),0],[val('#bWeb'),0]])];
+  return {q, rows, co, mark:hv?['Hoa Vĩ','华伟']:[q.co.name,''], section:q.section1, qty:rows.reduce((s,r)=>s+r.qty,0), m2:rows.reduce((s,r)=>s+r.m2,0), sub, vat, total:sub+vat, notes, diff:sub-q.sub};
+}
+const nSz = x => (x||0).toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:3});
+function buildBgb(){
+  const d = bgbData(), q = d.q, z = s => `<span class="zh">${esc(s)}</span>`, two = (vi,zh) => esc(vi).replace(/\n/g,'<br>') + (zh ? '<br>'+z(zh) : '');
+  const th = (i,x='') => `<th ${x}>${two(...BGB_HEAD[i])}</th>`, e = n => '<td></td>'.repeat(n);
+  const sum = (cls,label,v) => `<tr class="${cls}"><td></td><td></td><td class="c b">${label}</td>${e(8)}<td class="r b">${n0(v)}</td><td></td></tr>`;
+  $('#doc').innerHTML = `
+    ${Math.abs(d.diff)>=1 ? `<p class="hs-note" style="margin:0 0 10px">Do làm tròn đơn giá và khối lượng, tổng trước VAT ${d.diff>0?'cao':'thấp'} hơn báo giá thường ${n0(Math.abs(d.diff))} đ (dòng này không in).</p>` : ''}
+    <div class="dh"><div class="bgb-co">${d.co.map(([t,c])=>`<p>${c?z(t):esc(t)}</p>`).join('')}</div>${q.co.logo?`<img class="lg" src="${q.co.logo}" alt="Logo">`:''}</div>
+    <p class="date">${esc(q.dateLine)}</p>
+    <div class="ttl bgb-ttl">BẢNG BÁO GIÁ CÔNG TRÌNH<br>${z('工　程　报　价　单')}</div>
+    <div class="to"><p class="k" style="color:#C00000"><u style="font-style:normal">Kính gửi:</u> ${esc(q.to)}</p>
+      <p>${z('工程名称')} TÊN CÔNG TRÌNH: ${esc(q.project)}</p><p>${z('工程地点')} ĐỊA CHỈ CÔNG TRÌNH: ${esc(q.place)}</p></div>
+    <p style="text-align:right;font-weight:700;margin:4px 0 -10px">ĐVT: VNĐ</p>
+    <table class="q bgb">
+      <colgroup>${[3.5,7.5,17,4.5,5,5,6,7,8.5,8,8.5,12,7.5].map(w=>`<col style="width:${w}%">`).join('')}</colgroup>
+      <thead><tr>${[0,1,2,3].map(i=>th(i,'rowspan="2"')).join('')}<th colspan="2">${two('KÍCH THƯỚC','尺寸（m）')}</th>${[6,7,8,9,10,11,12].map(i=>th(i,'rowspan="2"')).join('')}</tr><tr>${th(4)}${th(5)}</tr></thead>
+      <tbody>
+        <tr class="bgb-g"><td class="c b">I.</td><td></td><td class="b">${two(d.section, zhOf(d.section))}</td>${e(3)}<td class="c b">${fmtN(d.qty)}</td><td class="c b">${n2(d.m2)}</td>${e(3)}<td class="r b">${n0(d.sub)}</td><td></td></tr>
+        ${d.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td class="c b">${esc(r.code)}</td><td>${two(r.name,r.zh)}</td><td class="c">m2</td><td class="c">${nSz(r.w)}</td><td class="c">${nSz(r.h)}</td><td class="c">${fmtN(r.qty)}</td><td class="c">${n2(r.m2)}</td><td class="r">${n0(r.vt)}</td><td class="r">${n0(r.nc)}</td><td class="r">${n0(r.price)}</td><td class="r">${n0(r.amount)}</td><td class="c">${two(...d.mark)}</td></tr>`).join('')}
+        ${sum('',z('合计')+' Tổng',d.sub)}${sum('',`${z('增值税')} ${fmtN(q.vatRate)}% Thuế VAT`,d.vat)}${sum('bgb-t','Tổng cộng<br>'+z('总计'),d.total)}
+      </tbody>
+    </table>
+    <div class="bgb-n">${d.notes.map(([t,c])=>`<p>${c?z(t):esc(t)}</p>`).join('')}</div>
+    <div class="bgb-s">${esc(q.co.name)}</div>`;
+}
+async function exportBgb(){
+  if(!window.ExcelJS){ toast('Không tải được thư viện Excel'); return; }
+  const d = bgbData(), q = d.q, wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('BG tổng hợp song ngữ', {pageSetup:{paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, horizontalCentered:true,
+    margins:{left:0.4,right:0.4,top:0.5,bottom:0.5,header:0.3,footer:0.3}, printTitlesRow:'9:10'}, views:[{showGridLines:false}]});
+  [6,11.9,25.3,7.4,9.9,8.3,9.1,10.5,12.6,12.4,15.7,18.4,19.7].forEach((w,i)=>ws.getColumn(i+1).width = w);
+  const F = (o={},zh) => Object.assign({name:zh?'SimSun':'Times New Roman', size:11}, o);
+  const CEN = {horizontal:'center', vertical:'middle', wrapText:true}, LEFT = {horizontal:'left', vertical:'middle'}, WRAP = {horizontal:'left', vertical:'middle', wrapText:true};
+  const rt = (addr, parts, f, al) => { const c = ws.getCell(addr); c.value = {richText:parts.filter(p=>p[0]).map(([text,zh])=>({text, font:F(f,zh)}))}; c.font = F(f); c.alignment = al; return c; };
+  const bi = (addr, vi, zh, f, al) => rt(addr, [[vi+(zh?'\n':''),0],[zh,1]], f, al);
+  const set = (addr, v, f={}, al=CEN, fmt) => { const c = ws.getCell(addr); c.value = v; c.font = F(f); c.alignment = al; if(fmt) c.numFmt = fmt; return c; };
+  const H = {1:46.5,2:54,4:58.5,5:25.5,6:25.5,7:24.75,8:25.15,9:35.25,10:30,11:36}; Object.keys(H).forEach(r=>ws.getRow(+r).height = H[r]);
+  ws.mergeCells('A1:G2'); rt('A1', d.co.map(([t,c],i)=>[(i?'\n':'')+t,c]), {bold:true,size:10}, WRAP);
+  if(q.co.logo){
+    const m = q.co.logo.match(/^data:image\/(png|jpe?g);base64,/), img = m && await new Promise(r=>{ const i = new Image(); i.onload = ()=>r(i); i.onerror = ()=>r(null); i.src = q.co.logo; });
+    if(img){ const w = Math.min(327, 85*img.width/img.height);
+      ws.addImage(wb.addImage({base64:q.co.logo, extension:m[1]==='png'?'png':'jpeg'}), {tl:{col:10.2,row:0.4}, ext:{width:w, height:w*img.height/img.width}}); }
+  }
+  ws.mergeCells('J3:M3'); set('J3', q.dateLine, {italic:true,size:12});
+  ws.mergeCells('A4:M4'); bi('A4','BẢNG BÁO GIÁ CÔNG TRÌNH','工　　程　　报　　价　　单',{bold:true,size:18,color:{argb:'FF002060'}},CEN);
+  const red = {bold:true,size:15,color:{argb:'FFC00000'}};
+  const kg = ws.getCell('A5'); kg.value = {richText:[{text:'Kính gửi:',font:F({...red,underline:true})},{text:' '+q.to,font:F(red)}]}; kg.alignment = LEFT;
+  rt('A6',[['工程名称',1],[' TÊN CÔNG TRÌNH: '+q.project,0]],{bold:true,size:12},LEFT);
+  rt('A7',[['工程地点',1],[' ĐỊA CHỈ CÔNG TRÌNH: '+q.place,0]],{bold:true,size:12},LEFT);
+  set('L8','ĐVT: VNĐ',{bold:true,size:12});
+  const COL = 'ABCDEFGHIJKLM'.split('');
+  BGB_HEAD.forEach(([vi,zh],i)=>{ const c = COL[i], sz = c==='E'||c==='F'; if(!sz) ws.mergeCells(`${c}9:${c}10`); bi(c+(sz?10:9),vi,zh,{bold:true},CEN); });
+  ws.mergeCells('E9:F9'); bi('E9','KÍCH THƯỚC','尺寸（m）',{bold:true},CEN);
+  const N0 = '#,##0', N2 = '#,##0.00', SZ = '0.00#', QT = '#,##0.##', B = {bold:true}, first = 12, last = 11 + d.rows.length;
+  const NQ = d.rows.every(r=>Number.isInteger(r.qty)) ? N0 : QT;
+  const fx = (addr, formula, result, f, fmt) => set(addr, {formula, result}, f, CEN, fmt);
+  set('A11','I.',B); bi('C11',d.section,zhOf(d.section),B,WRAP);
+  fx('G11',`SUBTOTAL(9,G${first}:G${last})`,d.qty,B,NQ); fx('H11',`SUBTOTAL(9,H${first}:H${last})`,d.m2,B,N2); fx('L11',`SUBTOTAL(9,L${first}:L${last})`,d.sub,B,N0);
+  d.rows.forEach((r,i)=>{ const y = first+i;
+    ws.getRow(y).height = 15 * (Math.max(1, Math.ceil(r.name.length/22)) + (r.zh?1:0)) + 3;
+    set('A'+y,i+1); set('B'+y,r.code,{bold:true,size:10}); bi('C'+y,r.name,r.zh,{size:10},WRAP); set('D'+y,'m2');
+    set('E'+y,r.w,{},CEN,SZ); set('F'+y,r.h,{},CEN,SZ); set('G'+y,r.qty,{},CEN,NQ); fx('H'+y,`ROUND(E${y}*F${y}*G${y},2)`,r.m2,{},N2);
+    set('I'+y,r.vt,{},CEN,N0); set('J'+y,r.nc,{},CEN,N0); fx('K'+y,`I${y}+J${y}`,r.price,{},N0); fx('L'+y,`K${y}*H${y}`,r.amount,{},N0); bi('M'+y,...d.mark,{},CEN);
+  });
+  const s = last+1; [24.95,25.5,38.25].forEach((h,i)=>ws.getRow(s+i).height = h);
+  rt('C'+s,[['合计',1],[' Tổng',0]],B,CEN); fx('L'+s,`SUBTOTAL(9,L11:L${last})`,d.sub,B,N0);
+  rt('C'+(s+1),[['增值税',1],[` ${fmtN(q.vatRate)}% Thuế VAT`,0]],B,CEN); fx('L'+(s+1),`L${s}*${q.vatRate}%`,d.vat,B,N0);
+  bi('C'+(s+2),'Tổng cộng','总计',B,CEN); fx('L'+(s+2),`L${s}+L${s+1}`,d.total,B,N0);
+  const thin = {style:'thin', color:{argb:'FF000000'}}, fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
+  for(let y=9;y<=s+2;y++) COL.forEach(c=>{ const x = ws.getCell(c+y); x.border = {top:thin,left:thin,bottom:thin,right:thin};
+    if(y<=10) x.fill = fill('FFE7E6E6'); else if(y===11) x.fill = fill('FFC5E0B4'); else if(y===s+2) x.fill = fill('FFFFFF00'); });
+  let r = s+3;
+  d.notes.forEach(([t,zh])=>{ ws.mergeCells(`B${r}:M${r}`); const c = ws.getCell('B'+r); c.value = t; c.font = F({size:10, color:{argb:zh?'FF000000':'FFFF0000'}}, zh); c.alignment = WRAP; ws.getRow(r).height = 20.1; r++; });
+  ws.mergeCells(`J${r}:M${r}`); set('J'+r,q.co.name,{bold:true,size:12}); ws.getRow(r).height = 24;
+  ws.pageSetup.printArea = `A1:M${r+5}`;
+  const buf = await wb.xlsx.writeBuffer();
+  saveBlob(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `BAO-GIA-BO_${fileBase()}.xlsx`);
+  toast('Đã tạo file Excel báo giá bộ');
+}
+
 const modal = $('#modal');
 state.view = 'quote';
-const buildCurrent = () => state.view==='cad' ? buildCad() : state.view==='thvt' ? buildThvt() : state.view==='xk' ? buildXk() : state.view==='hsqt' ? buildHsqt() : state.view==='ld' ? buildLd() : buildDoc();
+const buildCurrent = () => state.view==='cad' ? buildCad() : state.view==='thvt' ? buildThvt() : state.view==='xk' ? buildXk() : state.view==='hsqt' ? buildHsqt() : state.view==='ld' ? buildLd() : state.view==='bgb' ? buildBgb() : buildDoc();
 function openModal(view){
   state.view = view;
-  $('.modal-h h3').textContent = view==='thvt' ? 'Tổng hợp vật tư (THVT)' : view==='xk' ? 'Phiếu đề nghị xuất kho' : view==='hsqt' ? 'Hồ sơ quyết toán (HSQT)' : view==='ld' ? 'Hồ sơ thanh toán lắp đặt' : view==='cad' ? 'Bản vẽ AutoCAD (shop drawing cửa)' : 'Xem trước báo giá';
+  $('.modal-h h3').textContent = view==='thvt' ? 'Tổng hợp vật tư (THVT)' : view==='xk' ? 'Phiếu đề nghị xuất kho' : view==='hsqt' ? 'Hồ sơ quyết toán (HSQT)' : view==='ld' ? 'Hồ sơ thanh toán lắp đặt' : view==='cad' ? 'Bản vẽ AutoCAD (shop drawing cửa)' : view==='bgb' ? 'Báo giá bộ' : 'Xem trước báo giá';
   $('.modal-h .bi-tg').style.display = view==='quote' ? '' : 'none';
   $('#doc').classList.toggle('portrait', view==='thvt');
   $('#doc').classList.toggle('cad', view==='cad');
@@ -2864,6 +2995,7 @@ $('#thvtBtn').onclick = ()=>openModal('thvt');
 $('#xkBtn').onclick = ()=>openModal('xk');
 $('#hsqtBtn').onclick = ()=>openModal('hsqt');
 $('#ldBtn').onclick = ()=>openModal('ld');
+$('#bgbBtn').onclick = ()=>openModal('bgb');
 $('#cadBtn').onclick = ()=>openModal('cad');
 $('#cadDxf').onclick = ()=>exportCadDxf().catch(err=>{ console.error(err); toast('Lỗi khi tạo file AutoCAD'); });
 const close = ()=>{ modal.classList.remove('open'); document.body.style.overflow=''; };
@@ -2876,10 +3008,10 @@ document.querySelectorAll('.bi-tg input').forEach(cb=>cb.addEventListener('chang
   if(modal.classList.contains('open')) buildCurrent();
   toast(cb.checked ? 'Đã bật báo giá song ngữ Việt – Trung' : 'Đã tắt song ngữ');
 }));
-$('#xlsx2').onclick = ()=>(state.view==='thvt'?exportThvt():state.view==='xk'?exportXk():state.view==='hsqt'?exportHsqt():state.view==='ld'?exportLd():exportExcel()).catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
+$('#xlsx2').onclick = ()=>(state.view==='thvt'?exportThvt():state.view==='xk'?exportXk():state.view==='hsqt'?exportHsqt():state.view==='ld'?exportLd():state.view==='bgb'?exportBgb():exportExcel()).catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
 $('#xlsx').onclick = ()=>exportExcel().catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
 $('#print').onclick = ()=>{ toast('Chọn "Lưu dưới dạng PDF" trong hộp thoại in');
-  const pre = {thvt:'THVT_', xk:'PhieuXK_', hsqt:'HSQT_', ld:'LAP-DAT_', cad:'BANVE_'}[state.view] || '', old = document.title;
+  const pre = {thvt:'THVT_', xk:'PhieuXK_', hsqt:'HSQT_', ld:'LAP-DAT_', cad:'BANVE_', bgb:'BAO-GIA-BO_'}[state.view] || '', old = document.title;
   setTimeout(()=>{ document.title = pre + fileBase() + (state.view==='quote' && BI() ? '_VI-ZH' : ''); window.print(); setTimeout(()=>{ document.title = old; }, 1000); },300); };
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
