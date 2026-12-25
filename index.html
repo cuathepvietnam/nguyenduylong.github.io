@@ -1361,7 +1361,7 @@ async function exportExcel(){
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `${fileBase()}${BI()?'_VI-ZH':''}.xlsx`;
+  a.download = `${quoteFile()}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
   toast('Đã tạo file Excel');
 }
@@ -1862,6 +1862,9 @@ function shortCo(name){
 const quoteTitle = r => [r.code, shortCo(r.customer), r.date].filter(Boolean).join(' - ') || r.no || '(chưa đặt tên)';
 const fileName = s => String(s||'moi').replace(/[\\/:*?"<>|\r\n]+/g,'-').replace(/\s+/g,' ').trim();
 const fileBase = () => fileName(quoteTitle({code:val('#tCode'), customer:val('#cName'), date:val('#cDate'), no:val('#cNo')}));
+/* Tên file báo giá (PDF, Excel): Tháng.Ngày.Năm.BG. mã công trình + tên khách hàng, VD "12.25.26.BG. KL026L.18 A Hùng"; ngày = ngày tạo báo giá, trống thì lấy hôm nay */
+const quoteFile = () => { const now = new Date(), [y,m,d] = (val('#cDate') || [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-')).split('-');
+  return fileName(`${m}.${d}.${y.slice(-2)}.BG. ${[val('#tCode'), shortCo(val('#cName'))].filter(Boolean).join(' ')}`).replace(/\.$/, '') + (BI() ? '_VI-ZH' : ''); };
 function saveFile(){ download(`${fileBase()}.baogia.json`, JSON.stringify({type:'long-quote', record:makeRecord()}, null, 1)); }
 async function backupAll(){
   let records = localList();
@@ -3017,7 +3020,7 @@ $('#xlsx2').onclick = ()=>(state.view==='thvt'?exportThvt():state.view==='xk'?ex
 $('#xlsx').onclick = ()=>exportExcel().catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
 $('#print').onclick = ()=>{ toast('Chọn "Lưu dưới dạng PDF" trong hộp thoại in');
   const pre = {thvt:'THVT_', hsqt:'HSQT_', ld:'LAP-DAT_', cad:'BANVE_', bgb:'BAO-GIA-BO_'}[state.view] || '', old = document.title;
-  setTimeout(()=>{ document.title = state.view==='xk' ? xkFile() : pre + fileBase() + (state.view==='quote' && BI() ? '_VI-ZH' : ''); window.print(); setTimeout(()=>{ document.title = old; }, 1000); },300); };
+  setTimeout(()=>{ document.title = state.view==='xk' ? xkFile() : state.view==='quote' ? quoteFile() : pre + fileBase(); window.print(); setTimeout(()=>{ document.title = old; }, 1000); },300); };
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), Math.max(2200, msg.length*55)); }
 
