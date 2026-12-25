@@ -494,7 +494,7 @@ async function lockHash(pw){
   <section class="card fold collapsed">
     <div class="card-h"><h2>Phiếu đề nghị xuất kho</h2><span style="margin-left:auto;font-size:12px;color:var(--muted)">Dùng cho nút "Phiếu XK"</span><button class="fold-btn" type="button" aria-expanded="false" title="Hiện / ẩn">+</button></div>
     <div class="card-b grid g3">
-      <label class="f">Số phiếu<input id="xNo" placeholder="Tự theo mã công trình: PXK + mã"></label>
+      <label class="f">Số phiếu<input id="xNo" placeholder="Tự theo mã công trình: PXK. + mã"></label>
       <label class="f">Người nhận<input id="xReceiver" value="Mr Long"></label>
       <label class="f">Ngày giao hàng dự kiến<input id="xShip" type="date"></label>
       <label class="f">Mã đơn hàng<input id="xOrder" placeholder="VD: 090126-478"></label>
@@ -1504,6 +1504,7 @@ function snapshot(){
 }
 function restore(snap){
   QFIELDS.forEach(id=>{ if(snap.fields && id in snap.fields) $('#'+id).value = snap.fields[id]; else if(id[0]==='k') $('#'+id).value = ''; });
+  $('#xNo').value = pxkDot(val('#xNo'), val('#tCode'));   // số phiếu XK trong báo giá cũ: thêm dấu chấm sau PXK
   state.items = (snap.items||[]).map(it=>Object.assign({spec:'', specAuto:true, priceAuto:true, finish:'Ghi sáng', acc:[]}, it));
   state.items.forEach(it=>it.acc.forEach(a=>{ a.name = String(a.name||'').replace(/tay cơ thu[ỷỳ] lực/i, 'Tay co thuỷ lực'); }));   // sửa chính tả trong báo giá cũ
   seq = state.items.reduce((m,it)=>Math.max(m, +it.uid||0), 0);
@@ -1920,7 +1921,7 @@ function xkData(){
     .concat(XK_EXTRA.map(x=>({name:x.name, vt:vtCode(x.name), unit:x.unit, qty:totalDoors*x.per})));
   return {co:{name:val('#bName'), addr:val('#bAddr'), phone:val('#bPhone'), web:val('#bWeb'), logo:getLogo()},
     customer:val('#cName'), contract:val('#tContract'), code:val('#tCode'), project:val('#cProject'), place:val('#cPlace'),
-    receiver:val('#xReceiver'), no:val('#xNo') || pxkOf(val('#tCode')), date:dmy(val('#cDate')), ship:dmy(val('#xShip')), content:val('#xContent'), note:val('#xNote'), order:val('#xOrder'),
+    receiver:val('#xReceiver'), no:pxkDot(val('#xNo'), val('#tCode')) || pxkOf(val('#tCode')), date:dmy(val('#cDate')), ship:dmy(val('#xShip')), content:val('#xContent'), note:val('#xNote'), order:val('#xOrder'),
     signers:[val('#xSign1'), val('#xSign2'), val('#xSign3')], doors, accs, totalDoors,
     tot:{leaves:doors.reduce((s,d)=>s+(+d.leaves||0),0), frames:totalDoors, sets:totalDoors}};
 }
@@ -2350,8 +2351,10 @@ document.querySelectorAll('.card.fold').forEach(card=>{
   card.querySelector('.card-h').addEventListener('click', e=>{ if(e.target.closest('input,select,textarea,a')) return;
     const open = card.classList.toggle('collapsed') === false; btn.textContent = open ? '−' : '+'; btn.setAttribute('aria-expanded', open); });
 });
-/* Số phiếu XK theo mã công trình: PXK + mã (mã bắt đầu bằng K thì không lặp chữ K, VD KL026L.192 → PXKL026L.192); phần đuôi tự thêm (VD .03) được giữ */
-const pxkOf = code => code ? (/^k/i.test(code) ? 'PX' : 'PXK') + code : '';
+/* Số phiếu XK theo mã công trình: PXK. + mã (VD KL026L.192 → PXK.KL026L.192); phần đuôi tự thêm (VD .03) được giữ */
+const pxkOf = code => code ? 'PXK.' + code : '';
+/* Thêm dấu chấm cho số phiếu kiểu cũ (PXKL026L.192.03 → PXK.KL026L.192.03) hoặc gõ tay thiếu dấu chấm (PXK123 → PXK.123) */
+const pxkDot = (no, code) => /^k/i.test(code) && no.startsWith('PX' + code) ? 'PXK.' + no.slice(2) : no.replace(/^PXK(?=[\p{L}\d])/u, 'PXK.');
 let lastPxk = '';
 $('#tCode').addEventListener('focus', ()=>{ lastPxk = pxkOf(val('#tCode')); });
 $('#tCode').addEventListener('input', ()=>{ const nv = pxkOf(val('#tCode')), cur = $('#xNo').value.trim();
