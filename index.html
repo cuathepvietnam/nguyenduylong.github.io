@@ -1956,6 +1956,8 @@ function buildXk(){
     <div class="xk-note">${XK_NOTE}</div>
     <div class="xk-sign">${XK_SIGN.map(([t1,i])=>`<div><b>${t1}</b><div class="sig">${i>=0&&t.signers[i]?`<img src="${XK_SIGS[i]}" alt="">`:''}</div><span>${i>=0?e(t.signers[i]):''}</span></div>`).join('')}</div>`;
 }
+/* Tên file phiếu XK = số phiếu (VD PXK.KL026L.192.03); chưa có số phiếu thì dùng tên báo giá */
+const xkFile = () => { const no = xkData().no.trim(); return no ? fileName(no) : 'PhieuXK_' + fileBase(); };
 async function exportXk(){
   if(!window.ExcelJS){ toast('Không tải được thư viện Excel'); return; }
   const t = xkData();
@@ -2012,7 +2014,7 @@ async function exportXk(){
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `PhieuXK_${fileBase()}.xlsx`;
+  a.download = `${xkFile()}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
   toast('Đã tạo phiếu xuất kho');
 }
@@ -3014,8 +3016,8 @@ document.querySelectorAll('.bi-tg input').forEach(cb=>cb.addEventListener('chang
 $('#xlsx2').onclick = ()=>(state.view==='thvt'?exportThvt():state.view==='xk'?exportXk():state.view==='hsqt'?exportHsqt():state.view==='ld'?exportLd():state.view==='bgb'?exportBgb():exportExcel()).catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
 $('#xlsx').onclick = ()=>exportExcel().catch(err=>{ console.error(err); toast('Lỗi khi tạo file Excel'); });
 $('#print').onclick = ()=>{ toast('Chọn "Lưu dưới dạng PDF" trong hộp thoại in');
-  const pre = {thvt:'THVT_', xk:'PhieuXK_', hsqt:'HSQT_', ld:'LAP-DAT_', cad:'BANVE_', bgb:'BAO-GIA-BO_'}[state.view] || '', old = document.title;
-  setTimeout(()=>{ document.title = pre + fileBase() + (state.view==='quote' && BI() ? '_VI-ZH' : ''); window.print(); setTimeout(()=>{ document.title = old; }, 1000); },300); };
+  const pre = {thvt:'THVT_', hsqt:'HSQT_', ld:'LAP-DAT_', cad:'BANVE_', bgb:'BAO-GIA-BO_'}[state.view] || '', old = document.title;
+  setTimeout(()=>{ document.title = state.view==='xk' ? xkFile() : pre + fileBase() + (state.view==='quote' && BI() ? '_VI-ZH' : ''); window.print(); setTimeout(()=>{ document.title = old; }, 1000); },300); };
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), Math.max(2200, msg.length*55)); }
 
