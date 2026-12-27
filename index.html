@@ -2809,7 +2809,8 @@ function hdlRows(q){
 }
 function makeContractLDocx(){
   const t = hdData(), q = t.q, missing = new Set(), pay2 = Math.max(0, +val('#kPay2')||0), adv = Math.max(0, +val('#kAdvance')||0);
-  const v = Object.assign({}, t.v, {
+  const v = Object.assign({}, t.v, {   // tổng, tạm ứng và đại diện tính riêng ở đây để luôn khớp phụ lục, không phụ thuộc cách làm tròn của HĐ không lắp
+    TONG: enN(q.sub), TONG_CHU: soThanhChu(q.sub), TU: adv ? enN(adv) : '', TU_CHU: adv ? soThanhChu(adv) : '', A_DD: val('#kARep'),
     SO: val('#tContract') || `${t.v.NGAY}${t.v.THANG}/HĐKT/HV-${initials(q.to)||'…'}`,
     B_DD: t.v.B_DD && !/^(ông|bà)\s/i.test(t.v.B_DD) ? 'Ông ' + t.v.B_DD : t.v.B_DD,
     TG_SX: val('#kTimeL') || '15-25 ngày', TG_LAP: val('#kInstall') || '05 ngày',
@@ -2817,7 +2818,7 @@ function makeContractLDocx(){
   const files = Object.entries(HDL_TPL).map(([p, s])=>[p, p==='word/document.xml' ? hdFill(s.replace('⟦ROWS⟧', ()=>hdlRows(q)), v, missing) : s]);
   const label = Object.assign({}, HD_LABEL, {TU:'Số tiền tạm ứng (lần 1)', TT:'Số tiền thanh toán lần 2'});
   const names = quoteDataRaw(), hasInstall = names.items.flatMap(it=>it.acc).concat(names.others).some(x=>/lắp đặt/i.test(x.name));
-  return {blob: zipStore(files), missing:[...missing].map(k=>label[k]).filter(Boolean), so:v.SO, diffSub:t.diffSub, hasInstall, over: adv + pay2 > q.sub};
+  return {blob: zipStore(files), missing:[...missing].map(k=>label[k]).filter(Boolean), so:v.SO, diffSub:Math.round(q.sub - names.sub), hasInstall, over: adv + pay2 > q.sub};
 }
 function exportContractL(){
   if(!state.items.length){ toast('Báo giá chưa có hạng mục nào'); return; }
