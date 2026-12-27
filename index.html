@@ -2683,7 +2683,7 @@ function hdData(){
 /* Các dòng bảng Phụ lục theo mẫu 2027: mỗi hạng mục một dòng, đơn giá trọn bộ; quy cách / ghi chú giống nhau liền nhau thì gộp ô */
 const HD_W = [940,3930,851,1150,1150,1134,851,1276,1559,1650,999];
 const HD_BD = '<w:tcBorders>' + ['top','left','bottom','right'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('') + '</w:tcBorders>';
-const hdRpr = (o={}) => `<w:rPr>${o.zh?'<w:rFonts w:eastAsia="SimSun" w:hint="eastAsia"/>':''}${o.b?'<w:b/><w:bCs/>':''}${o.i?'<w:i/><w:iCs/>':''}</w:rPr>`;
+const hdRpr = (o={}) => `<w:rPr>${o.zh?'<w:rFonts w:eastAsia="SimSun" w:hint="eastAsia"/>':''}${o.b?'<w:b/><w:bCs/>':''}${o.i?'<w:i/><w:iCs/>':''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}</w:rPr>`;
 /* các dòng [{t, b, i, zh}] trong một ô, xuống dòng bằng <w:br/> */
 const hdRuns = ls => ls.map((l,k)=>`<w:r>${hdRpr(l)}${k?'<w:br/>':''}<w:t xml:space="preserve">${esc(l.t)}</w:t></w:r>`).join('');
 const hdBiLs = (vi, zh, o={}) => [Object.assign({t:vi}, o)].concat(hdBi() && zh ? [Object.assign({t:zh}, o, {zh:true})] : []);
@@ -2694,7 +2694,7 @@ function hdTc({ls=[], jc='', col, span=1, vm, keep}){
   return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span>1?`<w:gridSpan w:val="${span}"/>`:''}${vm==='restart'?'<w:vMerge w:val="restart"/>':vm?'<w:vMerge/>':''}${HD_BD}${col===2?'<w:tcMar><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tcMar>':''}<w:vAlign w:val="center"/></w:tcPr>`
     + `<w:p><w:pPr>${keep?'<w:keepNext/>':''}<w:suppressAutoHyphens w:val="0"/>${jc?`<w:jc w:val="${jc}"/>`:''}${hdRpr()}</w:pPr>${hdRuns(ls)}</w:p></w:tc>`;
 }
-const hdTr = (cells, h=375) => `<w:tr><w:trPr><w:trHeight w:val="${h}" w:hRule="atLeast"/></w:trPr>${cells.map(hdTc).join('')}</w:tr>`;
+const hdTr = (cells, h=375) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h}" w:hRule="atLeast"/></w:trPr>${cells.map(hdTc).join('')}</w:tr>`;
 function hdRows(p){
   const B = {b:true}, c = (ls, jc='center') => ({ls, jc}), t = (x, o) => c([Object.assign({t:String(x)}, o)]), n = (x, o) => c([Object.assign({t:enN(x)}, o)], 'right');
   const cells = arr => arr.map((x,k)=>Object.assign({}, x, {col:k})), E = {};
@@ -2704,9 +2704,9 @@ function hdRows(p){
   p.sets.forEach(x=>{ const g = groups[groups.length-1]; if(g && g.length < HD_GROUP && key(g[0]) === key(x)) g.push(x); else groups.push([x]); });
   let r = '', no = 0;
   groups.forEach(g=>{
-    const spec = String(g[0].spec||'').split('\n').flatMap((l,k)=>hdBiLs(l, specZhHd(l), {b:k===0})).concat(g[0].hasAcc ? hdBiLs('Bao gồm các phụ kiện', '包含各配件') : []);
-    const nLine = spec.reduce((a,l)=>a + Math.ceil(l.t.length/(l.zh ? 21 : l.b ? 24 : 33)), 0);   // ước lượng số dòng, chia đều chiều cao cho các dòng trong nhóm
-    const h = Math.max(375, Math.ceil(nLine*(hdBi() ? 272 : 285)/g.length));
+    const spec = String(g[0].spec||'').split('\n').flatMap((l,k)=>hdBiLs(l, specZhHd(l), {b:k===0})).concat(g[0].hasAcc ? hdBiLs('Bao gồm các phụ kiện', '包含各配件') : []).map(l=>hdBi() ? Object.assign(l, {sz:20}) : l);   // song ngữ dài gấp đôi nên dùng chữ cỡ 10
+    const nLine = spec.reduce((a,l)=>a + Math.ceil(l.t.length/(hdBi() ? (l.zh ? 19 : l.b ? 28 : 38) : l.b ? 24 : 33)), 0);   // ước lượng số dòng, chia đều chiều cao cho các dòng trong nhóm
+    const h = Math.max(375, Math.ceil(nLine*(hdBi() ? 250 : 285)/g.length));
     const merge = (same, i) => i && same(g[i-1]) ? 'continue' : i < g.length-1 && same(g[i+1]) ? 'restart' : undefined;
     g.forEach((x,i)=>{
       const vs = merge(()=>true, i), vc = x.code ? merge(y=>y.code === x.code, i) : undefined;
