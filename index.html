@@ -579,7 +579,7 @@ async function lockHash(pw){
         <div class="kpi"><span>Tổng trước VAT</span><b id="sSub">0 đ</b></div>
         <div class="kpi hl"><span>Tổng sau VAT</span><b id="sTotal">0 đ</b></div>
       </div>
-      <div class="vat-row">Thuế VAT <input type="number" id="vat" value="8" min="0" max="20"> % · Tiền thuế: <b id="sVat" class="num">0 đ</b></div>
+      <div class="vat-row">Thuế VAT <input type="number" id="vat" value="10" min="0" max="20"> % · Tiền thuế: <b id="sVat" class="num">0 đ</b></div>
     </div>
   </section>
 </main>
@@ -1495,6 +1495,7 @@ const LS = {
   get:(k,d)=>{ try{ const v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(_){ return d; } },
   set:(k,v)=>{ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(_){ toast('Bộ nhớ trình duyệt đã đầy'); return false; } },
 };
+const VAT_DEFAULT = '10';   // thuế VAT (%) cho báo giá mới; báo giá đã lưu giữ mức thuế lúc lưu
 const newId = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 state.qid = newId(); state.savedAt = '';
 const CLOUD_DEFAULT = {url:'https://script.google.com/macros/s/AKfycbzLDkv3U_k_5JGNQnokBbv55Up3dq3FssqG72A-H5CqZ6_BoJQAdvN14KYb6GT19YIK/exec', key:'210519'};
@@ -1504,7 +1505,7 @@ const cloudOn = () => { const c = cloud(); return !!(c.url && c.key); };
 function snapshot(){
   return {v:1, fields:Object.fromEntries(QFIELDS.map(id=>[id, $('#'+id).value])),
           items:JSON.parse(JSON.stringify(state.items)), costs:JSON.parse(JSON.stringify(state.costs)),
-          install:$('#install').value, vat:$('#vat').value, fold:$('#kFold').checked, round:$('#kRound').value};
+          install:$('#install').value, vat:$('#vat').value, vatDef:VAT_DEFAULT, fold:$('#kFold').checked, round:$('#kRound').value};
 }
 function restore(snap){
   QFIELDS.forEach(id=>{ if(snap.fields && id in snap.fields) $('#'+id).value = snap.fields[id]; else if(id[0]==='k') $('#'+id).value = ''; });
@@ -1568,7 +1569,7 @@ function newQuote(){
   $('#cNo').value = 'BG-' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + '-' + String(localList().length+1).padStart(3,'0');
   state.qid = newId(); state.savedAt = '';
   seq = 0; state.items = [newItem('p1')]; state.costs = [];
-  $('#kFold').checked = false;
+  $('#kFold').checked = false; $('#vat').value = VAT_DEFAULT;
   renderCosts(); renderItems(); updateStatus(); window.scrollTo({top:0, behavior:'smooth'});
   toast('Đã tạo báo giá mới');
 }
@@ -3451,6 +3452,8 @@ function e_isNo(){ return document.activeElement && document.activeElement.id===
   const draft = LS.get('long.draft', null);
   if(draft && draft.snap && draft.snap.items && draft.snap.items.length){
     state.qid = draft.qid || state.qid; state.savedAt = draft.savedAt || '';
+    // bản nháp chưa bấm Lưu, tạo khi mức mặc định còn là 8% → chuyển sang mức mới
+    if(!draft.savedAt && !draft.snap.vatDef && String(draft.snap.vat)==='8') draft.snap.vat = VAT_DEFAULT;
     try{ restore(draft.snap); }catch(err){ console.error(err); state.items = [newItem('p1'), newItem('p2')]; }
   } else {
     state.items.push(newItem('p1'));
