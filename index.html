@@ -535,6 +535,9 @@ async function lockHash(pw){
       <label class="f">Đơn giá lắp cửa chống cháy (đ/m²)<input id="lRateFire" type="number" min="0" data-save value="350000"></label>
       <label class="f">Đơn giá lắp cửa an toàn (đ/m²)<input id="lRateSafe" type="number" min="0" data-save value="280000"></label>
       <label class="f">Trong đó vật tư (đ/m²)<input id="lMat" type="number" min="0" data-save value="70000"></label>
+      <label class="f">Đơn giá lắp rèm cuốn ngăn cháy (đ/bộ)<input id="lRateCurtain" type="number" min="0" data-save value="4000000"></label>
+      <label class="f">Số bộ rèm cần gia cố trên panel<input id="lReinfQty" type="number" min="0" step="1" placeholder="0: không tính gia cố"></label>
+      <label class="f">Đơn giá gia cố rèm (đ/bộ)<input id="lReinf" type="number" min="0" data-save value="3000000"></label>
       <label class="f">Người đề nghị<input id="lReq" data-save value="Nguyễn Duy Long"></label>
       <label class="f">Bộ phận<input id="lDept" data-save value="KDKL"></label>
       <label class="f">Tài khoản nhận<input id="lAccount" data-save value="STK : 9983554441 - Nguyễn Duy Long - Vietcombank"></label>
@@ -1490,7 +1493,7 @@ async function exportThvt(){
 }
 
 /* ==== Lưu trữ: bản nháp, lịch sử (máy này + Google Sheets), file ==== */
-const QFIELDS = ['cName','cNo','cProject','cPackage','cCity','cPlace','cDate','tCode','tContract','tSignDate','xNo','xReceiver','xShip','xOrder','xContent','xNote','hCV','hNT','hAdvance','lTeam','lPhase','lAdvance','kAAddr','kATax','kARep','kATitle','kAAcc','kABank','kAdvance','kPay2','kGoods','kdDate','kdNoCL','kdNoXX','kdEI','kdProject','kdPlace'];
+const QFIELDS = ['cName','cNo','cProject','cPackage','cCity','cPlace','cDate','tCode','tContract','tSignDate','xNo','xReceiver','xShip','xOrder','xContent','xNote','hCV','hNT','hAdvance','lTeam','lPhase','lAdvance','lReinfQty','kAAddr','kATax','kARep','kATitle','kAAcc','kABank','kAdvance','kPay2','kGoods','kdDate','kdNoCL','kdNoXX','kdEI','kdProject','kdPlace'];
 const LS = {
   get:(k,d)=>{ try{ const v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(_){ return d; } },
   set:(k,v)=>{ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(_){ toast('Bộ nhớ trình duyệt đã đầy'); return false; } },
@@ -1508,7 +1511,7 @@ function snapshot(){
           install:$('#install').value, vat:$('#vat').value, vatDef:VAT_DEFAULT, fold:$('#kFold').checked, round:$('#kRound').value};
 }
 function restore(snap){
-  QFIELDS.forEach(id=>{ if(snap.fields && id in snap.fields) $('#'+id).value = snap.fields[id]; else if(id[0]==='k') $('#'+id).value = ''; });
+  QFIELDS.forEach(id=>{ if(snap.fields && id in snap.fields) $('#'+id).value = snap.fields[id]; else if(id[0]==='k' || id==='lReinfQty') $('#'+id).value = ''; });
   $('#xNo').value = pxkDot(val('#xNo'), val('#tCode'));   // số phiếu XK trong báo giá cũ: thêm dấu chấm sau PXK
   state.items = (snap.items||[]).map(it=>Object.assign({spec:'', specAuto:true, priceAuto:true, finish:'Ghi sáng', acc:[]}, it));
   state.items.forEach(it=>it.acc.forEach(a=>{ a.name = String(a.name||'').replace(/tay cơ thu[ỷỳ] lực/i, 'Tay co thuỷ lực'); }));   // sửa chính tả trong báo giá cũ
@@ -2371,42 +2374,52 @@ $('#tCode').addEventListener('input', ()=>{ const nv = pxkOf(val('#tCode')), cur
   if(!cur || (lastPxk && cur.startsWith(lastPxk))) $('#xNo').value = nv + (cur && lastPxk ? cur.slice(lastPxk.length) : '');
   lastPxk = nv; });
 
-/* ---- LẮP ĐẶT: hồ sơ thanh toán nhân công lắp đặt (theo mẫu "LẮP ĐẶT - KL026L.36"): NTHT → DX Giá → DON 3 → ĐNTT → Đề NTT ---- */
+/* ---- LẮP ĐẶT: hồ sơ thanh toán nhân công lắp đặt (theo mẫu Mia gửi 27/12/2026): NTHT → DX Giá → DON 3 → ĐNTT → Đề NTT.
+   Cửa: đơn giá theo m², thanh toán phần nhân công (đơn giá trừ vật tư). Rèm cuốn ngăn cháy: khoán theo bộ, thanh toán đủ.
+   Gia cố rèm trên panel: thêm một dòng theo bộ, nửa nhân công nửa vật tư, thanh toán đủ cả hai. */
 const LD_SAFE = ['p3','p4'];   // cửa thép an toàn dùng đơn giá lắp đặt riêng
+const LD_SET = ['p7'];         // rèm cuốn ngăn cháy: đơn giá theo bộ
 function ldData(){
   const q = quoteData(), cd = val('#cDate'), year = (cd ? new Date(cd+'T00:00:00') : new Date()).getFullYear();
   const rateFire = +val('#lRateFire')||0, rateSafe = +val('#lRateSafe')||0, mat = +val('#lMat')||0;
-  const doors = state.items.map((it,i)=>{ const p = PRODUCTS.find(x=>x.id===it.product)||{}, safe = LD_SAFE.includes(it.product), rate = safe ? rateSafe : rateFire;
-    const w = qW(it)/1000, h = qH(it)/1000, m2 = w*h;
-    return {name:p.name||'', code:it.code, w, h, m2, qty:it.qty, tot:m2*it.qty, rate, labor:Math.max(0, rate-mat), mat, amount:rate*m2*it.qty}; });
+  const rateSet = +val('#lRateCurtain')||0;
+  const doors = state.items.map(it=>{ const p = PRODUCTS.find(x=>x.id===it.product)||{}, perSet = LD_SET.includes(it.product), rate = perSet ? rateSet : LD_SAFE.includes(it.product) ? rateSafe : rateFire;
+    const w = qW(it)/1000, h = qH(it)/1000, m2 = w*h, tot = m2*it.qty, base = perSet ? it.qty : tot, m = perSet ? 0 : mat, labor = Math.max(0, rate-m);
+    return {name:p.name||'', code:it.code, w, h, m2, qty:it.qty, tot, rate, perSet, labor, mat:m, amount:rate*base, contractAmt:(labor+m)*base, paid:labor*base}; });
   const nDoors = doors.reduce((s,d)=>s+d.qty,0);
-  const sup = [{name:'Nở thép 10x8', code:'JS265', unit:'Cái', qty:nDoors*10, price:2130}, {name:'Keo trong', code:'JS388', unit:'Lọ', qty:nDoors*3, price:53000}, {name:'Keo trắng đục', code:'Js087', unit:'Lọ', qty:0, price:39500}];
-  const labor = doors.reduce((s,d)=>s+d.amount,0), supTot = sup.reduce((s,x)=>s+x.qty*x.price,0);
+  const rQty = Math.max(0, Math.round(+val('#lReinfQty')||0)), rRate = +val('#lReinf')||0, rolls = doors.filter(d=>d.perSet);
+  // m2/bộ của dòng gia cố lấy theo rèm; nhiều cỡ rèm khác nhau thì để trống
+  const reinf = rQty ? {qty:rQty, rate:rRate, labor:rRate-Math.round(rRate/2), mat:Math.round(rRate/2), amount:rRate*rQty,
+    src: rolls.length && rolls.every(d=>d.w===rolls[0].w && d.h===rolls[0].h) ? doors.indexOf(rolls[0]) : -1} : null;
+  // vật tư phụ: để trống số lượng như mẫu, điền tay trong file Excel khi có cấp vật tư
+  const sup = [{name:'Nở thép 10x8', code:'JS265', unit:'Cái', price:2130}, {name:'Keo trong', code:'JS388', unit:'Lọ', price:53000}, {name:'Keo trắng đục', code:'Js087', unit:'Lọ', price:39500}];
+  const extra = reinf ? reinf.amount : 0, labor = doors.reduce((s,d)=>s+d.amount,0) + extra;
   const sign = val('#tSignDate') ? val('#tSignDate').split('-').reverse().join('/') : '';
   const info = {project:q.project, place:q.place, owner:q.to, contractor:q.co.name, pkg:q.pkg, contract:val('#tContract'), sign, phase:val('#lPhase')||'quyết toán',
     code:val('#tCode'), team:val('#lTeam'), req:val('#lReq'), dept:val('#lDept'), account:val('#lAccount'), advance:Math.max(0,+val('#lAdvance')||0), year,
     addr:q.co.addr, phone:val('#bPhone'), logo:q.co.logo, section:q.section1};
-  const done = doors.reduce((s,d)=>s+d.labor*d.tot,0);   // giá trị hoàn thành đợt này = KL × đơn giá nhân công (như cột U của mẫu)
+  const done = doors.reduce((s,d)=>s+d.paid,0) + extra, contractVal = doors.reduce((s,d)=>s+d.contractAmt,0) + extra;   // cột U và cột R của DON 3
   const pay = Math.round(done) - info.advance;
-  return {q, info, doors, sup, labor, supTot, nDoors, contractVal:labor, done, pay, words:soThanhChu(pay)};
+  return {q, info, doors, reinf, sup, labor, nDoors, contractVal, done, pay, words:soThanhChu(pay)};
 }
 function buildLd(){
   const t = ldData(), e = esc, f = t.info;
-  let rows = ''; t.doors.forEach((d,i)=>{ rows += `<tr><td class="c">${i+1}</td><td>${e(d.name)}${d.code?` <span class="muted">(${e(d.code)})</span>`:''}</td><td class="r">${n3(d.w)}</td><td class="r">${n3(d.h)}</td><td class="r">${n2(d.m2)}</td><td class="r">${n0(d.qty)}</td><td class="r">${n2(d.tot)}</td><td class="r">${n0(d.rate)}</td><td class="r">${n0(d.amount)}</td></tr>`; });
-  let sup = ''; t.sup.forEach((x,i)=>{ sup += `<tr><td class="c">${i+1}</td><td>${e(x.name)} <span class="muted">${e(x.code)}</span></td><td></td><td></td><td></td><td class="r">${n0(x.qty)}</td><td class="c">${e(x.unit)}</td><td class="r">${n0(x.price)}</td><td class="r">${n0(x.qty*x.price)}</td></tr>`; });
+  let rows = ''; t.doors.forEach((d,i)=>{ rows += `<tr><td class="c">${i+1}</td><td>${e(d.name)}${d.code?` <span class="muted">(${e(d.code)})</span>`:''}</td><td class="r">${n3(d.w)}</td><td class="r">${n3(d.h)}</td><td class="r">${n2(d.m2)}</td><td class="r">${n0(d.qty)}</td><td class="r">${n2(d.tot)}</td><td class="r">${n0(d.rate)}${d.perSet?'/bộ':''}</td><td class="r">${n0(d.amount)}</td></tr>`; });
+  const g = t.reinf; if(g){ const d = t.doors[g.src]; rows += `<tr><td></td><td>Chi phí phát sinh gia cố rèm</td><td></td><td></td><td class="r">${d?n2(d.m2):''}</td><td class="r">${n0(g.qty)}</td><td class="r">${d?n2(d.m2*g.qty):''}</td><td class="r">${n0(g.rate)}/bộ</td><td class="r">${n0(g.amount)}</td></tr>`; }
+  let sup = ''; t.sup.forEach((x,i)=>{ sup += `<tr><td class="c">${i+1}</td><td>${e(x.name)} <span class="muted">${e(x.code)}</span></td><td></td><td></td><td></td><td></td><td class="c">${e(x.unit)}</td><td class="r">${n0(x.price)}</td><td class="r">-</td></tr>`; });
   $('#doc').innerHTML = `
     <div class="hs-ttl">ĐỀ XUẤT DUYỆT GIÁ LẮP ĐẶT CỬA THÉP, CỬA THÉP CHỐNG CHÁY</div>
     <div class="hs-info"><p>Dự án: ${e(f.project)}</p><p>Địa điểm: ${e(f.place)}</p><p>Bên giao thầu: ${e(f.owner)}</p><p>Bên nhận thầu: ${e(f.contractor)}</p><p>Mã khách hàng: ${e(f.code)}</p><p>Tổ đội: ${e(f.team)}</p></div>
     <table class="q hs-gt"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:12%"></colgroup>
       <thead><tr><th>STT</th><th>Loại cửa</th><th>Rộng (m)</th><th>Cao (m)</th><th>m2/bộ</th><th>Bộ</th><th>Tổng m2</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
       <tbody><tr class="grp"><td class="c">I</td><td>CHI PHÍ NHÂN CÔNG</td><td></td><td></td><td></td><td class="r">${n0(t.nDoors)}</td><td class="r">${n2(t.doors.reduce((s,d)=>s+d.tot,0))}</td><td></td><td class="r">${n0(t.labor)}</td></tr>${rows}
-      <tr class="grp"><td></td><td>Chi phí vật tư phụ</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">${n0(t.supTot)}</td></tr>${sup}
-      <tr class="grp"><td></td><td>Tổng còn lại thanh toán</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">${n0(t.labor-t.supTot)}</td></tr></tbody></table>
+      <tr class="grp"><td></td><td>Chi phí vật tư phụ</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">-</td></tr>${sup}
+      <tr class="grp"><td></td><td>Tổng còn lại thanh toán</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">${n0(t.labor)}</td></tr></tbody></table>
     <div class="hs-brk"></div>
     <div class="hs-ttl">BẢNG GIÁ TRỊ ĐỀ NGHỊ QUYẾT TOÁN KHỐI LƯỢNG HOÀN THÀNH</div>
     <table class="q hs-sum"><colgroup><col style="width:9%"><col style="width:41%"><col style="width:14%"><col style="width:18%"><col style="width:18%"></colgroup>
       <thead><tr><th>Ký hiệu</th><th>Nội dung</th><th>Diễn giải</th><th>Thành tiền</th><th>Ghi chú</th></tr></thead>
-      <tbody>${[['A','TỔNG GIÁ TRỊ HỢP ĐỒNG','A',t.contractVal],['B','TỔNG GIÁ TRỊ HOÀN THÀNH','B',t.done],['C','Giá trị được thanh toán kỳ này','C=100%*B',Math.round(t.done)],['D','Các khoản khấu trừ','',0],['E','Giá trị thanh toán','E',Math.round(t.done)],['F','Khấu trừ tạm ứng','',f.advance],['G','Giá trị còn lại phải thanh toán kỳ này','G=E-F',t.pay]]
+      <tbody>${[['A','TỔNG GIÁ TRỊ HỢP ĐỒNG','A= 1+2',t.contractVal],['B','TỔNG GIÁ TRỊ HOÀN THÀNH','B',t.done],['C','Giá trị được thanh toán kỳ này','C=100%*B',Math.round(t.done)],['D','Các khoản khấu trừ','',0],['E','Giá trị thanh toán','E',Math.round(t.done)],['F','Khấu trừ tạm ứng','',f.advance],['G','Giá trị còn lại phải thanh toán kỳ này','G=E-F',t.pay]]
         .map(([a,b,c,d])=>`<tr><td class="c b">${a}</td><td class="b">${b}</td><td class="c b">${c}</td><td class="r b">${n0(d)}</td><td></td></tr>`).join('')}
       <tr><td colspan="5" class="i b">(Bằng chữ: ${e(t.words)})</td></tr></tbody></table>
     <p class="hs-note">File Excel Lắp đặt gồm đủ các sheet theo mẫu: Đề NTT, ĐNTT, DON 3 - Tổng hợp chốt, DX Giá, NTHT, Thong tin.</p>`;
@@ -2427,14 +2440,15 @@ async function exportLd(){
   const box = (ws, r1, r2, c1, c2) => { for(let y=r1;y<=r2;y++) for(let x=c1;x<=c2;x++){ const c = ws.getRow(y).getCell(x); c.border = BOX; if(!c.font || !c.font.name) c.font = FN(); } };
   const logo = (ws, tl, w, h) => { if(!f.logo) return; const m = f.logo.match(/^data:image\/(png|jpe?g);base64,/); if(!m) return;
     ws.addImage(wb.addImage({base64:f.logo, extension:m[1]==='png'?'png':'jpeg'}), {tl, ext:{width:w, height:h}}); };
+  const fill = (ws, r, c1, c2, argb) => { for(let x=c1;x<=c2;x++) ws.getRow(r).getCell(x).fill = {type:'pattern', pattern:'solid', fgColor:{argb}}; }, YEL = 'FFFFFF00', BLUE = 'FFDDEBF7';
   const T = r => `'Thong tin'!D${r}`, TB = r => `'Thong tin'!B${r}`;
 
   // Tạo sheet theo thứ tự của mẫu
   const DE = mk('Đề NTT','portrait',[6,16.6,15.4,7,7,11.1,5.1,22.6,21.4]);
   const DN = mk('ĐNTT','portrait',[9.4,40.9,13,18.7,18.1]);
   const SC = wb.addWorksheet('So thanh chu', {state:'hidden'});
-  const D3 = mk('DON 3- TONG HOP CHOT','landscape',[5.7,31.9,7.9,9.4,9.4,10.3,12.6,10.3,10.3,10.3,10.3,10.3,10.3,10.3,11.3,12.9,10,16.1,12.9,16.1,16.1]);
-  const DX = mk('DX Giá','landscape',[5.7,40.7,8.4,7,10.9,7.7,11.3,11.4,22,22]);
+  const D3 = mk('DON 3- TONG HOP CHOT','landscape',[5.7,31.9,7.9,9.4,9.4,10.3,12.6,10.3,10.3,10.3,10.3,10.3,10.3,10.3,11.3,12.9,13.1,16.1,12.9,16.1,16.1]);
+  const DX = mk('DX Giá','landscape',[5.7,40.7,8.4,7,10.9,7.7,11.3,14.6,22,22]);
   const NT = mk('NTHT','portrait',[9.3,31.6,22.6,8.4,9.3,8.6,6.9]);
   const TT = mk('Thong tin','landscape',[8,27,2.6,81.1]);
 
@@ -2451,10 +2465,10 @@ async function exportLd(){
   NT.mergeCells('A3:F3'); put(NT,'A3',fx(`"Hôm nay, ngày      tháng       năm "&${f.year}&"      Tại Công trình: "&${T(6)}`,`Hôm nay, ngày      tháng       năm ${f.year}      Tại Công trình: ${f.project}`),{size:13},WRAP); NT.getRow(3).height = 34;
   NT.mergeCells('A5:F5'); put(NT,'A5','ĐẠI DIỆN BÊN A : ĐỘI THI CÔNG LẮP ĐẶT',{bold:true,size:13});
   NT.mergeCells('A6:F6'); put(NT,'A6','Địa chỉ  :',{size:13}); put(NT,'A7','Điện thoại:',{size:13});
-  put(NT,'A8',fx(`'DX Giá'!A11`,'Tổ đội: '+f.team),{size:13}); put(NT,'C8','    Chức vụ: đội thợ lắp đặt',{size:13});
+  put(NT,'A8','Đại diện',{size:13}); put(NT,'B8',fx(T(15),f.team),{size:13}); put(NT,'C8','Chức vụ: đội thợ lắp đặt',{size:13});
   NT.mergeCells('A9:F9'); put(NT,'A9',fx(`"ĐẠI DIỆN BÊN B : "&UPPER(${T(9)})`,'ĐẠI DIỆN BÊN B : '+f.contractor.toUpperCase()),{bold:true,size:13});
   NT.mergeCells('A10:F10'); put(NT,'A10','Địa chỉ : '+f.addr,{size:13},WRAP); NT.getRow(10).height = 34;
-  put(NT,'A11','Điện thoại: '+f.phone,{size:13}); put(NT,'A12','Đại diện : …………………………………………  Chức vụ: …………………………………',{size:13});
+  put(NT,'A11','Điện thoại: '+f.phone,{size:13}); put(NT,'A12','Đại diện',{size:13}); put(NT,'B12',f.req,{size:13}); put(NT,'C12','Chức vụ: NVKD',{size:13});
   NT.mergeCells('A13:F13'); put(NT,'A13','Hai bên cùng nhau thống nhất số lượng lắp đặt như sau:',{size:13});
   put(NT,'A14','I',{bold:true},CEN); put(NT,'B14',f.section,{bold:true},WRAP); put(NT,'C14','Mã cửa',{bold:true},CEN); put(NT,'D14','ĐVT',{bold:true},CEN);
   put(NT,'E14','Rộng (m)',{bold:true},CEN); put(NT,'F14','Cao (m)',{bold:true},CEN); put(NT,'G14','Bộ',{bold:true},CEN); NT.getRow(14).height = 30;
@@ -2463,7 +2477,7 @@ async function exportLd(){
     put(NT,'E'+r,d.w,{},RIGHT,NUM3); put(NT,'F'+r,d.h,{},RIGHT,NUM3); put(NT,'G'+r,d.qty,{},RIGHT,'#,##0'); NT.getRow(r).height = 22; });
   const nLast = n1st+t.doors.length-1, nTot = nLast+1;
   put(NT,'C'+nTot,'TỔNG CỘNG',{bold:true},CEN); put(NT,'G'+nTot,fx(`SUBTOTAL(9,G${n1st}:G${nLast})`,t.nDoors),{bold:true},RIGHT,'#,##0'); NT.getRow(nTot).height = 22;
-  box(NT,14,nTot,1,7);
+  box(NT,14,nTot,1,7); fill(NT,14,1,7,YEL);
   const nSig = nTot+2; NT.mergeCells(`A${nSig}:B${nSig}`); NT.mergeCells(`C${nSig}:G${nSig}`); put(NT,'A'+nSig,'ĐẠI DIỆN BÊN A',{bold:true},CEN); put(NT,'C'+nSig,'ĐẠI DIỆN BÊN B',{bold:true},CEN);
   NT.pageSetup.printArea = `A1:G${nSig+6}`;
 
@@ -2478,27 +2492,31 @@ async function exportLd(){
   [['A','STT'],['B','LOẠI CỬA'],['H','ĐƠN GIÁ'],['I','THÀNH TIỀN'],['J','GHI CHÚ']].forEach(([c,v])=>{ DX.mergeCells(`${c}14:${c}15`); put(DX,c+'14',v,{bold:true,size:13},CEN); });
   DX.mergeCells('C14:D14'); put(DX,'C14','Kích thước (m)',{bold:true,size:13},CEN); put(DX,'C15','Rộng',{bold:true,size:13},CEN); put(DX,'D15','Cao',{bold:true,size:13},CEN);
   DX.mergeCells('E14:G14'); put(DX,'E14','Số lượng',{bold:true,size:13},CEN); put(DX,'E15','m2/bộ',{bold:true,size:13},CEN); put(DX,'F15','Bộ',{bold:true,size:13},CEN); put(DX,'G15','Tổng m2',{bold:true,size:13},CEN);
-  DX.getRow(14).height = 24; DX.getRow(15).height = 22;
-  const x1 = 17, xLast = x1+t.doors.length-1;
+  DX.getRow(14).height = 36; DX.getRow(15).height = 22;
+  const x1 = 17, xLast = x1+t.doors.length-1, g = t.reinf, xSum = xLast+(g?1:0);
   put(DX,'A16','I',{bold:true,size:13},CEN); put(DX,'B16','CHI PHÍ NHÂN CÔNG',{bold:true,size:13});
   put(DX,'F16',fx(`SUM(F${x1}:F${xLast})`,t.nDoors),{bold:true,size:13},RIGHT,'#,##0'); put(DX,'G16',fx(`SUM(G${x1}:G${xLast})`,t.doors.reduce((s,d)=>s+d.tot,0)),{bold:true,size:13},RIGHT,NUM2);
-  put(DX,'I16',fx(`SUM(I${x1}:I${xLast})`,t.labor),{bold:true,size:13},RIGHT,NUM0);
+  put(DX,'I16',fx(`SUM(I${x1}:I${xSum})`,t.labor),{bold:true,size:13},RIGHT,NUM0);
   t.doors.forEach((d,i)=>{ const r = x1+i, nr = n1st+i; d.dx = r;
-    put(DX,'A'+r,i+1,{size:13},CEN); put(DX,'B'+r,fx(`NTHT!B${nr}&IF(NTHT!C${nr}="",""," ("&NTHT!C${nr}&")")`,d.name+(d.code?` (${d.code})`:'')),{size:13},WRAP);
+    put(DX,'A'+r,i+1,{size:13},CEN); put(DX,'B'+r,fx(`NTHT!B${nr}`,d.name),{size:13},WRAP);
     put(DX,'C'+r,fx(`NTHT!E${nr}`,d.w),{size:13},RIGHT,NUM3); put(DX,'D'+r,fx(`NTHT!F${nr}`,d.h),{size:13},RIGHT,NUM3);
-    put(DX,'E'+r,fx(`ROUND(C${r}*D${r},2)`,Math.round(d.m2*100)/100),{size:13},RIGHT,NUM2); put(DX,'F'+r,fx(`NTHT!G${nr}`,d.qty),{size:13},RIGHT,'#,##0');
-    put(DX,'G'+r,fx(`F${r}*E${r}`,d.tot),{size:13},RIGHT,NUM2); put(DX,'H'+r,d.rate,{size:13},RIGHT,NUM0); put(DX,'I'+r,fx(`H${r}*G${r}`,d.amount),{size:13},RIGHT,NUM0);
+    put(DX,'E'+r,fx(`C${r}*D${r}`,d.m2),{size:13},RIGHT,NUM2); put(DX,'F'+r,fx(`NTHT!G${nr}`,d.qty),{size:13},RIGHT,'#,##0');
+    put(DX,'G'+r,fx(`F${r}*E${r}`,d.tot),{size:13},RIGHT,NUM2); put(DX,'H'+r,d.rate,{size:13},RIGHT,NUM0); put(DX,'I'+r,fx(`H${r}*${d.perSet?'F':'G'}${r}`,d.amount),{size:13},RIGHT,NUM0);
     DX.getRow(r).height = 22; });
   if(t.doors.length){ DX.mergeCells(`J${x1}:J${xLast}`); put(DX,'J'+x1,'ĐÃ BAO GỒM VẬT TƯ',{size:13},CEN); }
-  const s0 = xLast+2; DX.mergeCells(`A${s0}:B${s0}`); put(DX,'A'+s0,'Chi phí vật tư phụ',{bold:true,size:13});
-  put(DX,'I'+s0,fx(`SUM(I${s0+1}:I${s0+t.sup.length})`,t.supTot),{bold:true,size:13},RIGHT,NUM0);
+  if(g){ const r = xSum, d = t.doors[g.src], y = d && d.dx;
+    put(DX,'B'+r,'Chi phí phát sinh gia cố rèm',{size:13},WRAP); put(DX,'F'+r,g.qty,{size:13},RIGHT,'#,##0'); put(DX,'H'+r,g.rate,{size:13},RIGHT,NUM0); put(DX,'I'+r,fx(`H${r}*F${r}`,g.amount),{size:13},RIGHT,NUM0);
+    if(d){ put(DX,'E'+r,fx(`E${y}`,d.m2),{size:13},RIGHT,NUM2); put(DX,'G'+r,fx(`F${r}*E${r}`,d.m2*g.qty),{size:13},RIGHT,NUM2); }
+    DX.getRow(r).height = 22; }
+  const s0 = xSum+1; DX.mergeCells(`A${s0}:B${s0}`); put(DX,'A'+s0,'Chi phí vật tư phụ',{bold:true,size:13});
+  put(DX,'I'+s0,fx(`SUM(I${s0+1}:I${s0+t.sup.length})`,0),{bold:true,size:13},RIGHT,NUM0);
   t.sup.forEach((x,i)=>{ const r = s0+1+i; put(DX,'A'+r,i+1,{size:13},CEN); put(DX,'B'+r,x.name,{size:13}); put(DX,'C'+r,x.code,{size:13},CEN);
-    put(DX,'F'+r,x.qty||null,{size:13},RIGHT,'#,##0'); put(DX,'G'+r,x.unit,{size:13},CEN); put(DX,'H'+r,x.price,{size:13},RIGHT,NUM0); put(DX,'I'+r,fx(`H${r}*F${r}`,x.qty*x.price),{size:13},RIGHT,NUM0); DX.getRow(r).height = 22; });
-  const sEnd = s0+t.sup.length+1; put(DX,'B'+sEnd,'Tổng còn lại thanh toán',{bold:true,size:13}); put(DX,'I'+sEnd,fx(`I16-I${s0}`,t.labor-t.supTot),{bold:true,size:13},RIGHT,NUM0);
+    put(DX,'F'+r,null,{size:13},RIGHT,'#,##0'); put(DX,'G'+r,x.unit,{size:13},CEN); put(DX,'H'+r,x.price,{size:13},RIGHT,NUM0); put(DX,'I'+r,fx(`H${r}*F${r}`,0),{size:13},RIGHT,NUM0); DX.getRow(r).height = 22; });
+  const sEnd = s0+t.sup.length+1; put(DX,'B'+sEnd,'Tổng còn lại thanh toán',{bold:true,size:13}); put(DX,'I'+sEnd,fx(`I16-I${s0}`,t.labor),{bold:true,size:13},RIGHT,NUM0);
   box(DX,14,sEnd,1,10);
   const dxSig = sEnd+2; put(DX,'B'+dxSig,'Người lập biểu',{bold:true,size:13},CEN); DX.mergeCells(`E${dxSig}:G${dxSig}`); put(DX,'E'+dxSig,'TRƯỞNG BỘ PHẬN QS',{bold:true,size:13},CEN); put(DX,'I'+dxSig,'GIÁM ĐỐC',{bold:true,size:13},CEN);
   put(DX,'B'+(dxSig+5),f.req,{bold:true,size:13},CEN);
-  DX.pageSetup.printArea = `A1:J${dxSig+6}`;
+  DX.pageSetup.printArea = `A1:J${dxSig+6}`; if(t.doors.length<=15) DX.pageSetup.fitToHeight = 1;   // ít hạng mục: gọn một trang như mẫu
 
   // ---- DON 3: bảng tổng hợp giá trị thanh toán nhân công ----
   D3.mergeCells('A2:U2'); put(D3,'A2',`${f.contractor.toUpperCase()}\n${f.addr}\n___`,{bold:true,size:13},CEN); D3.getRow(2).height = 60;
@@ -2507,29 +2525,35 @@ async function exportLd(){
   [6,7,8,9,10,11].forEach((ri,i)=>{ D3.mergeCells(`B${4+i}:K${4+i}`); put(D3,'B'+(4+i),fx(`'DX Giá'!A${ri}`, i<4 ? dnLines[i] : i===4 ? 'Mã khách hàng: '+f.code : 'Tổ đội: '+f.team),{size:13}); });
   [['A','TT'],['B','NỘI DUNG'],['C','ĐVT']].forEach(([c,v])=>{ D3.mergeCells(`${c}11:${c}12`); put(D3,c+'11',v,{bold:true,size:13},CEN); });
   D3.mergeCells('D11:E11'); put(D3,'D11','Kích thước (m)',{bold:true,size:13},CEN);
-  D3.mergeCells('F11:J11'); put(D3,'F11','Số lượng (bộ)',{bold:true,size:13},CEN); D3.mergeCells('K11:O11'); put(D3,'K11','Khối lượng (m2)',{bold:true,size:13},CEN);
+  D3.mergeCells('F11:J11'); put(D3,'F11','Số lượng (bộ)',{bold:true,size:13},CEN); D3.mergeCells('K11:O11'); put(D3,'K11','Khối lượng',{bold:true,size:13},CEN);
   D3.mergeCells('P11:Q11'); put(D3,'P11','ĐƠN GIÁ',{bold:true,size:13},CEN); D3.mergeCells('R11:U11'); put(D3,'R11','THÀNH TIỀN',{bold:true,size:13},CEN);
   ['Rộng','Cao','Ký hợp đồng','Đã giao dự án','Lũy kế đợt trước','Đợt này','Lũy kế đợt này','Ký hợp đồng','Giao dự án','Lũy kế đợt trước','Đợt này','Lũy kế đợt này','Nhân Công','Vật Tư','Ký hợp đồng','Lũy kế đợt trước','Đợt này\n(Nhân Công)','Lũy kế đợt này\n(Nhân Công)']
     .forEach((h,i)=>put(D3,String.fromCharCode(68+i)+'12',h,{bold:true,size:12},CEN));
-  D3.getRow(11).height = 24; D3.getRow(12).height = 46;
-  const d1 = 15, dLast = d1+t.doors.length-1, dTot = dLast+1, SUBT = c => `SUBTOTAL(9,${c}${d1}:${c}${dLast})`;
+  D3.getRow(11).height = 24; D3.getRow(12).height = 54;
+  D3.getCell('I12').font = FN({bold:true,size:12,color:{argb:'FFFF0000'}}); ['G','H','L'].forEach(c=>{ D3.getColumn(c).hidden = true; });   // ẩn cột như mẫu
+  const d1 = 15, dLast = d1+t.doors.length-1+(g?1:0), dTot = dLast+1, SUBT = c => `SUBTOTAL(9,${c}${d1}:${c}${dLast})`;
   put(D3,'A14','I',{bold:true,size:13},CEN); put(D3,'B14',f.section,{bold:true,size:13},WRAP); D3.getRow(14).height = 30;
   const sums = {F:t.nDoors,G:t.nDoors,H:0,I:t.nDoors,J:t.nDoors,K:0,L:0,M:0,N:0,O:0,R:0,S:0,T:0,U:0};
-  t.doors.forEach((d,i)=>{ const r = d1+i, x = d.dx, K = d.tot, R = K*(d.labor+d.mat), T_ = K*d.labor;
+  t.doors.forEach((d,i)=>{ const r = d1+i, x = d.dx, K = d.tot, R = d.contractAmt, T_ = d.paid;
     sums.K += K; sums.L += K; sums.N += K; sums.O += K; sums.R += R; sums.T += T_; sums.U += T_;
-    put(D3,'A'+r,i+1,{size:13},CEN); put(D3,'B'+r,fx(`'DX Giá'!B${x}`,d.name+(d.code?` (${d.code})`:'')),{size:13},WRAP); put(D3,'C'+r,'m2',{size:13},CEN);
+    put(D3,'A'+r,i+1,{size:13},CEN); put(D3,'B'+r,fx(`'DX Giá'!B${x}`,d.name),{size:13},WRAP); put(D3,'C'+r,'m2',{size:13},CEN);
     put(D3,'D'+r,fx(`'DX Giá'!C${x}`,d.w),{size:13},RIGHT,NUM3); put(D3,'E'+r,fx(`'DX Giá'!D${x}`,d.h),{size:13},RIGHT,NUM3);
     put(D3,'F'+r,fx(`'DX Giá'!F${x}`,d.qty),{size:13},RIGHT,'#,##0'); put(D3,'G'+r,fx(`F${r}`,d.qty),{size:13},RIGHT,'#,##0'); put(D3,'H'+r,0,{size:13},RIGHT,'#,##0');
     put(D3,'I'+r,fx(`F${r}`,d.qty),{size:13},RIGHT,'#,##0'); put(D3,'J'+r,fx(`I${r}+H${r}`,d.qty),{size:13},RIGHT,'#,##0');
     put(D3,'K'+r,fx(`D${r}*E${r}*F${r}`,K),{size:13},RIGHT,NUM2); put(D3,'L'+r,fx(`D${r}*E${r}*G${r}`,K),{size:13},RIGHT,NUM2); put(D3,'M'+r,fx(`H${r}*D${r}*E${r}`,0),{size:13},RIGHT,NUM2);
     put(D3,'N'+r,fx(`I${r}*D${r}*E${r}`,K),{size:13},RIGHT,NUM2); put(D3,'O'+r,fx(`N${r}+M${r}`,K),{size:13},RIGHT,NUM2);
-    put(D3,'P'+r,d.labor,{size:13},RIGHT,NUM0); put(D3,'Q'+r,d.mat,{size:13},RIGHT,NUM0); put(D3,'R'+r,fx(`K${r}*(P${r}+Q${r})`,R),{size:13},RIGHT,NUM0);
-    put(D3,'S'+r,fx(`Q${r}*M${r}`,0),{size:13},RIGHT,NUM0); put(D3,'T'+r,fx(`N${r}*P${r}`,T_),{size:13},RIGHT,NUM0); put(D3,'U'+r,fx(`T${r}+S${r}`,T_),{size:13},RIGHT,NUM0);
+    put(D3,'P'+r,d.labor,{size:13},RIGHT,NUM0); put(D3,'Q'+r,d.perSet?null:d.mat,{size:13},RIGHT,NUM0); put(D3,'R'+r,fx(d.perSet ? `F${r}*P${r}` : `K${r}*(P${r}+Q${r})`,R),{size:13},RIGHT,NUM0);
+    put(D3,'S'+r,fx(`Q${r}*M${r}`,0),{size:13},RIGHT,NUM0); put(D3,'T'+r,fx(d.perSet ? `I${r}*P${r}` : `N${r}*P${r}`,T_),{size:13},RIGHT,NUM0); put(D3,'U'+r,fx(`T${r}+S${r}`,T_),{size:13},RIGHT,NUM0);
     D3.getRow(r).height = 22; });
+  if(g){ const r = dLast, O = (c,v,fm)=>put(D3,c+r,v,{size:13},RIGHT,fm), Q0 = '#,##0';   // gia cố rèm: ĐVT bộ, cộng vào các cột "đợt này" như mẫu
+    put(D3,'A'+r,t.doors.length+1,{size:13},CEN); put(D3,'B'+r,'Chi phí gia cố rèm trên panel',{size:13},WRAP); put(D3,'C'+r,'Bộ',{size:13},CEN);
+    O('H',0,Q0); O('I',fx(`'DX Giá'!F${xSum}`,g.qty),Q0); O('J',fx(`I${r}+H${r}`,g.qty),Q0); O('M',fx(`H${r}`,0),NUM2); O('N',fx(`I${r}`,g.qty),NUM2); O('O',fx(`N${r}+M${r}`,g.qty),NUM2);
+    O('P',g.labor,NUM0); O('Q',g.mat,NUM0); O('R',fx(`I${r}*(P${r}+Q${r})`,g.amount),NUM0); O('S',fx(`Q${r}*M${r}`,0),NUM0); O('T',fx(`N${r}*(P${r}+Q${r})`,g.amount),NUM0); O('U',fx(`T${r}+S${r}`,g.amount),NUM0);
+    ['I','J','N','O'].forEach(c=>{ sums[c] += g.qty; }); ['R','T','U'].forEach(c=>{ sums[c] += g.amount; }); D3.getRow(r).height = 22; }
   Object.entries(sums).forEach(([c,v])=>{ const fm = 'FGHIJ'.includes(c) ? '#,##0' : 'KLMNO'.includes(c) ? NUM2 : NUM0;
     put(D3,c+'14',fx(SUBT(c),v),{bold:true,size:13},RIGHT,fm); put(D3,c+dTot,fx(SUBT(c),v),{bold:true,size:13},RIGHT,fm); });
   put(D3,'B'+dTot,'TỔNG CỘNG',{bold:true,size:13},CEN); D3.getRow(dTot).height = 24;
-  box(D3,11,dTot,1,21);
+  box(D3,11,dTot,1,21); fill(D3,11,1,21,BLUE); fill(D3,12,1,21,BLUE); fill(D3,14,1,21,YEL);
   const d3s = dTot+2; put(D3,'B'+d3s,'CB PHỤ TRÁCH DỰ ÁN',{bold:true,size:13},CEN); D3.mergeCells(`F${d3s}:O${d3s}`); put(D3,'F'+d3s,'TRƯỞNG PHÒNG DỰ ÁN',{bold:true,size:13},CEN);
   D3.mergeCells(`Q${d3s}:R${d3s}`); put(D3,'Q'+d3s,'BỘ PHẬN QS',{bold:true,size:13},CEN); D3.mergeCells(`T${d3s}:U${d3s}`); put(D3,'T'+d3s,'GIÁM ĐỐC',{bold:true,size:13},CEN);
   put(D3,'B'+(d3s+4),f.req,{bold:true,size:13},CEN);
@@ -2539,11 +2563,11 @@ async function exportLd(){
   DN.mergeCells('A1:E1'); put(DN,'A1','BẢNG GIÁ TRỊ ĐỀ NGHỊ QUYẾT TOÁN KHỐI LƯỢNG HOÀN THÀNH',{bold:true,size:14},CEN); DN.getRow(1).height = 30;
   infoLines.forEach(([a,b,ri],i)=>{ DN.mergeCells(`A${i+2}:E${i+2}`); put(DN,'A'+(i+2),fx(`${TB(ri)}&${`'Thong tin'!C${ri}`}&" "&${T(ri)}`,`${a}: ${b}`)); });
   ['Ký hiệu','Nội dung','Diễn giải','Thành tiền','Ghi chú'].forEach((h,i)=>put(DN,String.fromCharCode(65+i)+'10',h,{bold:true},CEN));
-  [['A','TỔNG GIÁ TRỊ HỢP ĐỒNG','A',fx(`'DON 3- TONG HOP CHOT'!R${dTot}`,sums.R)],['B','TỔNG GIÁ TRỊ HOÀN THÀNH','B',fx(`'DON 3- TONG HOP CHOT'!U${dTot}`,sums.U)],
+  [['A','TỔNG GIÁ TRỊ HỢP ĐỒNG','A= 1+2',fx(`'DON 3- TONG HOP CHOT'!R${dTot}`,sums.R)],['B','TỔNG GIÁ TRỊ HOÀN THÀNH','B',fx(`'DON 3- TONG HOP CHOT'!U${dTot}`,sums.U)],
    ['C','Giá trị được thanh toán kỳ này','C=100%*B',fx('ROUND(D12*100%,0)',Math.round(sums.U))],['D','Các khoản khấu trừ','',0],['E','Giá trị thanh toán','E=C-D',fx('D13-D14',Math.round(sums.U))],
    ['F','Khấu trừ tạm ứng','',f.advance],['G','Giá trị còn lại phải thanh toán kỳ này','G=E-F',fx('D15-D16',t.pay)]]
     .forEach(([a,b,c,d],i)=>{ const y = 11+i; put(DN,'A'+y,a,{bold:true},CEN); put(DN,'B'+y,b,{bold:true},WRAP); put(DN,'C'+y,c,{bold:true},CEN); put(DN,'D'+y,d,{bold:true},RIGHT,NUM0); DN.getRow(y).height = 24; });
-  DN.getRow(10).height = 24; box(DN,10,17,1,5);
+  DN.getRow(10).height = 24; box(DN,10,17,1,5); fill(DN,10,1,5,BLUE);
   DN.mergeCells('A18:E18'); put(DN,'A18',fx(`'So thanh chu'!A23`,`(Bằng chữ: ${t.words})`),{bold:true,italic:true},WRAP); DN.getRow(18).height = 30;
   DN.mergeCells('C19:E19'); put(DN,'C19',`Ngày …... Tháng …... Năm ${f.year}`,{italic:true},RIGHT);
   DN.mergeCells('A20:B20'); DN.mergeCells('C20:E20'); put(DN,'A20','ĐẠI DIỆN BÊN NHẬN THẦU',{bold:true},{horizontal:'center',vertical:'top'}); put(DN,'C20','ĐẠI DIỆN BÊN GIAO THẦU',{bold:true},{horizontal:'center',vertical:'top'});
